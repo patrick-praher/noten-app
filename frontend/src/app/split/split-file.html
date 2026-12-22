@@ -16,17 +16,32 @@
 
 @if (piece()) {
   <div class="layout">
-    <section class="pages" aria-label="Seiten">
-      <p class="hint">Tippe auf die Seite, auf der ein neues Stück beginnt.</p>
-      <div class="grid">
+    <section class="pages" aria-label="Seiten" (wheel)="onWheel($event)"
+             (pointerdown)="onGridPointerDown($event)" (pointermove)="onGridPointerMove($event)"
+             (pointerup)="onGridPointerUp($event)" (pointercancel)="onGridPointerUp($event)">
+      <div class="pages-bar">
+        <p class="hint">Tippe auf die Seite, auf der ein neues Stück beginnt. Gedrückt halten oder <mat-icon inline>zoom_in</mat-icon> vergrößert sie.</p>
+        <span class="spacer"></span>
+        <button mat-icon-button type="button" (click)="zoom(-1)" [disabled]="minZoom()" aria-label="Seiten kleiner"><mat-icon>zoom_out</mat-icon></button>
+        <button mat-icon-button type="button" (click)="zoom(1)" [disabled]="maxZoom()" aria-label="Seiten größer"><mat-icon>zoom_in</mat-icon></button>
+      </div>
+      <div class="grid" [style.--tile.px]="tileWidth()">
         @for (page of pages(); track page) {
-          <button type="button" class="tile" [id]="'page-' + page" [class.start]="starts().has(page)"
-                  [attr.aria-pressed]="starts().has(page)" (click)="toggle(page)"
-                  [attr.aria-label]="'Seite ' + page + (starts().has(page) ? ', Beginn von Stück ' + starts().get(page) : '')">
-            <canvas #thumb [attr.data-page]="page" width="132" height="171"></canvas>
+          <div class="tile" [class.start]="starts().has(page)">
+            <button type="button" class="hit" [id]="'page-' + page"
+                    [attr.aria-pressed]="starts().has(page)" (click)="onTileClick(page)"
+                    (pointerdown)="onTileDown($event, page)" (pointermove)="onTileMove($event)"
+                    (pointerup)="cancelPress()" (pointercancel)="cancelPress()" (pointerleave)="cancelPress()"
+                    (contextmenu)="$event.preventDefault()"
+                    [attr.aria-label]="'Seite ' + page + (starts().has(page) ? ', Beginn von Stück ' + starts().get(page) : '')">
+              <canvas #thumb [attr.data-page]="page" width="132" height="171"></canvas>
+            </button>
             <span class="number">{{ page }}</span>
             @if (starts().get(page); as n) { <span class="badge">{{ n }}</span> }
-          </button>
+            <button type="button" class="magnify" (click)="open(page)" [attr.aria-label]="'Seite ' + page + ' groß anzeigen'">
+              <mat-icon>zoom_in</mat-icon>
+            </button>
+          </div>
         }
       </div>
     </section>
@@ -54,5 +69,29 @@
         @if (!keepOriginal()) { Das Original wird danach entfernt. }
       </p>
     </section>
+  </div>
+}
+
+@if (largePage(); as page) {
+  <div class="large" role="dialog" aria-modal="true" [attr.aria-label]="'Seite ' + page">
+    <div class="large-bar">
+      <button mat-icon-button type="button" (click)="close()" aria-label="Schließen"><mat-icon>close</mat-icon></button>
+      <span class="large-title">Seite {{ page }} von {{ to() }}
+        @if (starts().get(page); as n) { · <span class="badge">{{ n }}</span> Beginn von Stück {{ n }} }
+      </span>
+      <span class="spacer"></span>
+      <mat-checkbox [checked]="starts().has(page)" [disabled]="page === from()" (change)="toggle(page)">
+        Neues Stück beginnt hier
+      </mat-checkbox>
+    </div>
+    <div class="large-body">
+      <button mat-icon-button class="nav prev" type="button" (click)="browse(-1)" [disabled]="!hasNeighbour(-1)" aria-label="Vorherige Seite">
+        <mat-icon>chevron_left</mat-icon>
+      </button>
+      <div class="large-page"><canvas #large></canvas></div>
+      <button mat-icon-button class="nav next" type="button" (click)="browse(1)" [disabled]="!hasNeighbour(1)" aria-label="Nächste Seite">
+        <mat-icon>chevron_right</mat-icon>
+      </button>
+    </div>
   </div>
 }

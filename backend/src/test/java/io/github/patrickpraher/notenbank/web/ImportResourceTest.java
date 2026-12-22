@@ -72,6 +72,20 @@ class ImportResourceTest {
         String etag = given().when().get(base).then().extract().header("ETag");
         given().header("If-None-Match", etag).when().get(base).then().statusCode(304);
 
+        // byte ranges, as pdf.js requests them for large files
+        byte[] part = given().header("Range", "bytes=10-19").when().get(base)
+                .then().statusCode(206).header("Accept-Ranges", "bytes")
+                .header("Content-Range", "bytes 10-19/" + content.length)
+                .extract().asByteArray();
+        assertArrayEquals(java.util.Arrays.copyOfRange(content, 10, 20), part);
+        byte[] tail = given().header("Range", "bytes=-5").when().get(base).then().statusCode(206).extract().asByteArray();
+        assertArrayEquals(java.util.Arrays.copyOfRange(content, content.length - 5, content.length), tail);
+        given().header("Range", "bytes=" + content.length + "-").when().get(base)
+                .then().statusCode(416).header("Content-Range", "bytes */" + content.length);
+        given().header("Range", "bytes=0-9").header("If-Range", "\"outdated\"").when().get(base)
+                .then().statusCode(200);
+        given().header("Range", "bytes=0-9").header("If-Range", etag).when().get(base).then().statusCode(206);
+
         given().when().get(base + "/thumbnail")
                 .then().statusCode(200).contentType("image/png");
 

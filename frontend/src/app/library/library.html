@@ -86,8 +86,12 @@
     </mat-button-toggle-group>
   </div>
 
-  @if (loading() || uploading()) {
+  @if (uploadPercent() !== null) {
+    <mat-progress-bar mode="determinate" [value]="uploadPercent()" aria-label="Hochladen" />
+    <p class="upload-status" role="status">Hochladen … {{ uploadPercent() }} %</p>
+  } @else if (loading() || uploading()) {
     <mat-progress-bar mode="indeterminate" />
+    @if (uploading()) { <p class="upload-status" role="status">Dateien werden verarbeitet …</p> }
   }
 
   <p class="count">{{ total() }} {{ total() === 1 ? 'Stück' : 'Stücke' }}</p>

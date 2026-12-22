@@ -59,5 +59,48 @@ cd deploy && cp .env.example .env   # set POSTGRES_PASSWORD
 docker compose -f compose.yaml -f compose.build.yaml up -d --build
 ```
 
-Data lives in `data/postgres` and `data/files` – include them in backups
-(stop the stack or use `pg_dump` for a consistent database backup).
+## Health
+
+- `GET /q/health/ready` – the backend is up and the database is reachable (200, otherwise 503)
+- `GET /q/health/live` – the process is alive
+
+They are not published through nginx; check them on the host, e.g.
+`docker compose exec backend curl -fsS localhost:8080/q/health/ready` or from Arcane's container view.
+
+## Backup and restore
+
+Everything lives in `DATA_DIR` (default `./data` next to `compose.yaml`):
+
+| What | Where | How to back it up |
+|---|---|---|
+| Database (pieces, metadata, chord sheets) | `data/postgres` | `pg_dump` – never copy the folder while the database runs |
+| Sheet music files and thumbnails | `data/files` | copy the folder; files are named by their SHA-256 and never change, so incremental copies (Hyper Backup, rsync) are safe |
+| Settings | `.env` | keep a copy somewhere safe – it holds the database password and the OIDC client secret |
+
+**Backup** (run in the `notenbank` folder; on the Synology with `sudo`):
+
+```bash
+mkdir -p backup
+docker compose exec -T db pg_dump -U noten -d noten -Fc > backup/notenbank-$(date +%F).dump
+```
+
+Back up `backup/` together with `data/files`, e.g. with a Hyper Backup task on the
+`docker/notenbank` folder (exclude `data/postgres`). A scheduled task in DSM
+(*Control Panel → Task Scheduler*, user root) can run the dump command nightly.
+
+Dump first, files second: a file uploaded in between is then only an unused extra file,
+never a database row whose file is missing.
+
+**Restore** (into a new or broken installation):
+
+```bash
+docker compose down
+mv data/postgres data/postgres.broken            # keep until the restore is verified
+# put data/files back from the backup, then start only the database
+docker compose up -d db
+docker compose exec -T db pg_restore -U noten -d noten --clean --if-exists --no-owner < backup/notenbank-YYYY-MM-DD.dump
+docker compose up -d
+```
+
+The backend applies pending database migrations at start-up, so a dump from an older
+version can be restored into a newer one.

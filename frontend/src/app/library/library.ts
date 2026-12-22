@@ -1,7 +1,7 @@
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpEventType } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -61,6 +61,8 @@ export class Library {
   readonly total = signal(0);
   readonly loading = signal(false);
   readonly uploading = signal(false);
+  /** Upload progress 0–100 while sending; null once the server is processing the files */
+  readonly uploadPercent = signal<number | null>(null);
   readonly dragOver = signal(false);
   readonly facets = signal<Facets | undefined>(undefined);
   readonly hasMore = computed(() => this.items().length < this.total());
@@ -170,15 +172,24 @@ export class Library {
 
   private upload(files: File[]): void {
     this.uploading.set(true);
-    this.importApi.importFiles({ files }).subscribe({
-      next: (res) => {
-        this.uploading.set(false);
-        this.snack.open(this.summary(res.items), 'OK', { duration: 6000 });
-        this.load(this.params(), true);
-        this.loadFacets();
+    this.uploadPercent.set(0);
+    this.importApi.importFiles({ files }, 'events', true).subscribe({
+      next: (event) => {
+        if (event.type === HttpEventType.UploadProgress) {
+          const percent = event.total ? Math.round((100 * event.loaded) / event.total) : 0;
+          // at 100 % the server still extracts thumbnails: show it as busy
+          this.uploadPercent.set(percent < 100 ? percent : null);
+        } else if (event.type === HttpEventType.Response && event.body) {
+          this.uploading.set(false);
+          this.uploadPercent.set(null);
+          this.snack.open(this.summary(event.body.items), 'OK', { duration: 6000 });
+          this.load(this.params(), true);
+          this.loadFacets();
+        }
       },
       error: (e: HttpErrorResponse) => {
         this.uploading.set(false);
+        this.uploadPercent.set(null);
         this.error(e);
       },
     });

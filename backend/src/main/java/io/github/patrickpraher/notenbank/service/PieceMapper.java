@@ -99,6 +99,8 @@ public final class PieceMapper {
         s.setSize(f.size);
         s.setSha256(f.sha256);
         s.setPageCount(f.pageCount);
+        s.setFirstPage(f.firstPage);
+        s.setLastPage(f.lastPage);
         return s;
     }
 

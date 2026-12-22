@@ -31,4 +31,10 @@ public interface FileStore {
     static String thumbnailKey(String sha256) {
         return "thumbnails/" + sha256.substring(0, 2) + "/" + sha256 + ".png";
     }
+
+    /** Thumbnail of a page other than the first (1-based), rendered on demand for split pieces. */
+    static String thumbnailKey(String sha256, int page) {
+        return page <= 1 ? thumbnailKey(sha256)
+                : "thumbnails/" + sha256.substring(0, 2) + "/" + sha256 + "-p" + page + ".png";
+    }
 }

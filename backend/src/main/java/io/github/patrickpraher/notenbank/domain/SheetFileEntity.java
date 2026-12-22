@@ -40,8 +40,30 @@ public class SheetFileEntity extends PanacheEntityBase {
     @Column(name = "page_count")
     public Integer pageCount;
 
+    /** First page of the document shown in the piece (1-based); null = 1. */
+    @Column(name = "first_page")
+    public Integer firstPage;
+
+    /** Last page shown (inclusive); null = last page of the document. */
+    @Column(name = "last_page")
+    public Integer lastPage;
+
     @Column(name = "created_at", nullable = false)
     public Instant createdAt;
+
+    public boolean isPdf() {
+        return "application/pdf".equals(mimeType);
+    }
+
+    public int fromPage() {
+        return firstPage != null ? firstPage : 1;
+    }
+
+    /** Last page shown; for documents of unknown length the first page. */
+    public int toPage() {
+        if (lastPage != null) return lastPage;
+        return pageCount != null ? pageCount : fromPage();
+    }
 
     public static long countBySha(String sha256) {
         return count("sha256", sha256);

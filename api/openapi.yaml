@@ -190,6 +190,59 @@ paths:
         '304': { description: Not modified }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /pieces/{pieceId}/files/{fileId}/outline:
+    parameters:
+      - $ref: '#/components/parameters/PieceId'
+      - $ref: '#/components/parameters/FileId'
+    get:
+      tags: [Files]
+      operationId: getSplitSuggestions
+      summary: Suggested parts of a PDF from its bookmarks (outline)
+      description: |
+        Page ranges of the bookmarks of a songbook PDF, limited to the pages the file shows in this
+        piece. Empty when the PDF has no usable bookmarks.
+      responses:
+        '200':
+          description: Suggested parts in page order
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/SplitPart' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '415': { $ref: '#/components/responses/BadRequest' }
+
+  /pieces/{pieceId}/files/{fileId}/split:
+    parameters:
+      - $ref: '#/components/parameters/PieceId'
+      - $ref: '#/components/parameters/FileId'
+    post:
+      tags: [Files]
+      operationId: splitFile
+      summary: Split a PDF into several pieces
+      description: |
+        Creates one piece per part. The parts reference page ranges of the stored PDF – the file is
+        not copied. Each new piece gets the title of its part; type, artists, genres, tags,
+        instruments and language are taken over from the source piece, and the source's title
+        becomes the new pieces' source. Unless `keepOriginal` is set, the source piece is deleted
+        afterwards.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SplitRequest' }
+      responses:
+        '200':
+          description: The new pieces in page order
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PieceSummary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '415': { $ref: '#/components/responses/BadRequest' }
+
   /facets:
     get:
       tags: [Facets]
@@ -406,7 +459,42 @@ components:
         mimeType: { type: string }
         size: { type: integer, format: int64 }
         sha256: { type: string }
-        pageCount: { type: integer, format: int32 }
+        pageCount:
+          description: Number of pages of the whole stored document
+          type: integer
+          format: int32
+        firstPage:
+          description: First page of the document shown in this piece (1-based); absent = 1
+          type: integer
+          format: int32
+          minimum: 1
+        lastPage:
+          description: Last page shown in this piece (inclusive); absent = last page of the document
+          type: integer
+          format: int32
+          minimum: 1
+
+    SplitPart:
+      type: object
+      required: [title, firstPage, lastPage]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 300 }
+        firstPage: { type: integer, format: int32, minimum: 1 }
+        lastPage: { type: integer, format: int32, minimum: 1 }
+
+    SplitRequest:
+      type: object
+      required: [parts]
+      properties:
+        parts:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items: { $ref: '#/components/schemas/SplitPart' }
+        keepOriginal:
+          description: Keep the source piece instead of deleting it
+          type: boolean
+          default: false
 
     ImportResult:
       type: object

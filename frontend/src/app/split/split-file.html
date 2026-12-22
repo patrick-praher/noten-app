@@ -1,0 +1,58 @@
+<header class="head">
+  <button mat-icon-button [routerLink]="['/pieces', id()]" aria-label="Zurück"><mat-icon>arrow_back</mat-icon></button>
+  <h1>Aufteilen @if (piece(); as p) { <small>{{ p.title }}</small> }</h1>
+  <span class="spacer"></span>
+  @if (suggestions().length) {
+    <button mat-stroked-button type="button" (click)="applySuggestions()">
+      <mat-icon>bookmarks</mat-icon> Lesezeichen übernehmen ({{ suggestions().length }})
+    </button>
+  }
+  <mat-checkbox [checked]="keepOriginal()" (change)="keepOriginal.set($event.checked)">Original behalten</mat-checkbox>
+  <button mat-flat-button type="button" [disabled]="busy() || !!problem()" (click)="split()">
+    <mat-icon>call_split</mat-icon> {{ count() }} {{ count() === 1 ? 'Stück' : 'Stücke' }} erstellen
+  </button>
+</header>
+@if (busy() || !piece()) { <mat-progress-bar mode="indeterminate" /> }
+
+@if (piece()) {
+  <div class="layout">
+    <section class="pages" aria-label="Seiten">
+      <p class="hint">Tippe auf die Seite, auf der ein neues Stück beginnt.</p>
+      <div class="grid">
+        @for (page of pages(); track page) {
+          <button type="button" class="tile" [id]="'page-' + page" [class.start]="starts().has(page)"
+                  [attr.aria-pressed]="starts().has(page)" (click)="toggle(page)"
+                  [attr.aria-label]="'Seite ' + page + (starts().has(page) ? ', Beginn von Stück ' + starts().get(page) : '')">
+            <canvas #thumb [attr.data-page]="page" width="132" height="171"></canvas>
+            <span class="number">{{ page }}</span>
+            @if (starts().get(page); as n) { <span class="badge">{{ n }}</span> }
+          </button>
+        }
+      </div>
+    </section>
+
+    <section class="parts" aria-label="Stücke">
+      @for (part of parts(); track part.firstPage; let i = $index) {
+        <div class="part" [class.excluded]="!part.include">
+          <mat-checkbox [checked]="part.include" (change)="setInclude(part.firstPage, $event.checked)"
+                        [attr.aria-label]="'Stück ' + (i + 1) + ' übernehmen'" />
+          <span class="badge">{{ i + 1 }}</span>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="title">
+            <mat-label>Titel</mat-label>
+            <input matInput [ngModel]="part.title" (ngModelChange)="setTitle(part.firstPage, $event)"
+                   [disabled]="!part.include" maxlength="300" />
+          </mat-form-field>
+          <button mat-button type="button" class="range" (click)="scrollTo(part.firstPage)">
+            {{ part.firstPage === part.lastPage ? 'S. ' + part.firstPage : 'S. ' + part.firstPage + '–' + part.lastPage }}
+          </button>
+        </div>
+      }
+      @if (problem(); as msg) { <p class="problem">{{ msg }}</p> }
+      <p class="hint">
+        Die neuen Stücke übernehmen Art, Interpreten, Genres, Tags und Instrumente. Die Datei wird nicht
+        kopiert – alle Stücke verweisen auf dieselbe PDF.
+        @if (!keepOriginal()) { Das Original wird danach entfernt. }
+      </p>
+    </section>
+  </div>
+}

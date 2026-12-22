@@ -94,6 +94,14 @@ class AuthEnabledTest {
                 .then().statusCode(303).header("Location", not(containsString("evil")));
     }
 
+    @Test
+    @TestSecurity(user = "erin")
+    void repeatedCallbackWithSessionGoesToStartPage() {
+        given().redirects().follow(false).queryParam("code", "used-code").queryParam("state", "old-state")
+                .when().get("/api/v1/auth/callback")
+                .then().statusCode(303).header("Location", endsWith("/"));
+    }
+
     /** Creates a piece directly in the database for another owner. */
     static UUID persist(String owner, String title) {
         return QuarkusTransaction.requiringNew().call(() -> {

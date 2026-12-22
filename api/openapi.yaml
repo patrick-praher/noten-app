@@ -243,6 +243,21 @@ paths:
       responses:
         '303': { description: Redirect to `returnTo` }
 
+  /auth/callback:
+    get:
+      tags: [Auth]
+      operationId: loginCallback
+      summary: Redirect target of the identity provider
+      description: |
+        Quarkus completes the login on this path before the request reaches the API. The endpoint
+        only answers when the browser arrives here with a session already established – e.g. when
+        the provider's page forwards the browser twice – and sends it to the start page.
+      parameters:
+        - { name: code, in: query, schema: { type: string } }
+        - { name: state, in: query, schema: { type: string } }
+      responses:
+        '303': { description: Redirect to the start page }
+
   /auth/logout:
     post:
       tags: [Auth]

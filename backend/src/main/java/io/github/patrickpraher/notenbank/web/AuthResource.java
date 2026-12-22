@@ -54,6 +54,15 @@ public class AuthResource implements AuthApi {
         throw new RedirectionException(303, URI.create(safeReturnTo(returnTo)));
     }
 
+    /**
+     * Quarkus finishes the code flow on this path itself; a request only gets here with a session
+     * that already exists (e.g. the provider forwarded the browser twice). Go to the start page.
+     */
+    @Override
+    public void loginCallback(String code, String state) {
+        throw new RedirectionException(303, URI.create("/"));
+    }
+
     @Override
     public void logout() {
         if (user.authEnabled() && session.isResolvable()) {

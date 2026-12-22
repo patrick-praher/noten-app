@@ -9,7 +9,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { Facets, FacetsService, Instrument, Piece, PieceInput, PieceType, PiecesService, Problem } from '../api';
+import { Facets, FacetsService, Instrument, Piece, PieceInput, PieceType, PiecesService, Problem, SheetFile } from '../api';
 import { ChipsField } from '../shared/chips-field';
 import { INSTRUMENT_LABELS, TYPE_LABELS } from '../shared/labels';
 import { fileUrl, thumbnailUrl } from '../shared/urls';
@@ -60,6 +60,21 @@ export class PieceEdit {
 
   readonly fileUrl = fileUrl;
   readonly thumbnailUrl = thumbnailUrl;
+
+  /** Pages the file shows in this piece, e.g. "3 Seiten" or "S. 12–14 von 240". */
+  pagesLabel(f: SheetFile): string {
+    if (f.firstPage || f.lastPage) {
+      const first = f.firstPage ?? 1;
+      const last = f.lastPage ?? f.pageCount ?? first;
+      return `${first === last ? 'S. ' + first : 'S. ' + first + '–' + last} von ${f.pageCount}`;
+    }
+    return `${f.pageCount} ${f.pageCount === 1 ? 'Seite' : 'Seiten'}`;
+  }
+
+  canSplit(f: SheetFile): boolean {
+    const pages = (f.lastPage ?? f.pageCount ?? 1) - (f.firstPage ?? 1) + 1;
+    return f.mimeType === 'application/pdf' && pages > 1;
+  }
 
   constructor() {
     effect(() => this.load(this.id()));

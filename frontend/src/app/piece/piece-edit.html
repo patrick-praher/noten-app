@@ -20,8 +20,13 @@
           <a class="file" [routerLink]="['/pieces', p.id, 'play']">
             <img [src]="thumbnailUrl(p.id, f.id)" [alt]="f.filename" />
             <span>{{ f.filename }}</span>
-            <small>{{ f.pageCount }} {{ f.pageCount === 1 ? 'Seite' : 'Seiten' }} · {{ (f.size / 1024 / 1024).toFixed(1) }} MB</small>
+            <small>{{ pagesLabel(f) }} · {{ (f.size / 1024 / 1024).toFixed(1) }} MB</small>
           </a>
+          @if (canSplit(f)) {
+            <a mat-stroked-button class="split" [routerLink]="['/pieces', p.id, 'split', f.id]">
+              <mat-icon>call_split</mat-icon> Aufteilen
+            </a>
+          }
         } @empty {
           <p class="hint">Keine Datei</p>
         }

@@ -2,6 +2,7 @@ package io.github.patrickpraher.notenbank.service;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.io.RandomAccessReadBuffer;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
@@ -12,9 +13,10 @@ import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Path;
 
-/** Renders PNG thumbnails of the first page of PDFs and of images. */
+/** Renders PNG thumbnails of PDF pages and of images. */
 @ApplicationScoped
 public class ThumbnailService {
 
@@ -37,6 +39,18 @@ public class ThumbnailService {
             float scale = WIDTH / Math.max(pageWidth, 1f);
             BufferedImage img = new PDFRenderer(doc).renderImage(0, scale, ImageType.RGB);
             return new PdfInfo(pages, png(img));
+        }
+    }
+
+    /** Thumbnail of one page (1-based) of a PDF. */
+    public byte[] pdfPage(InputStream pdf, int page) throws IOException {
+        try (PDDocument doc = Loader.loadPDF(new RandomAccessReadBuffer(pdf))) {
+            if (page < 1 || page > doc.getNumberOfPages()) {
+                throw new IOException("Page " + page + " out of range");
+            }
+            float pageWidth = doc.getPage(page - 1).getCropBox().getWidth();
+            float scale = WIDTH / Math.max(pageWidth, 1f);
+            return png(new PDFRenderer(doc).renderImage(page - 1, scale, ImageType.RGB));
         }
     }
 

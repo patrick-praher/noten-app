@@ -13,3 +13,4 @@
 .span2 { grid-column: span 2; }
 @media (max-width: 600px) { .fields { grid-template-columns: 1fr; } .span2 { grid-column: auto; } }
 .hint { color: var(--mat-sys-on-surface-variant); }
+.split { align-self: flex-start; margin-top: -4px; }

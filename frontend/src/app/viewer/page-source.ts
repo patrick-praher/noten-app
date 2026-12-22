@@ -17,10 +17,7 @@ interface PageRef {
   render(box: RenderBox): Promise<HTMLCanvasElement>;
 }
 
-/**
- * All pages of a piece across its files (PDFs and images) as one sequence.
- * pdf.js is loaded lazily so it only ends up in the viewer chunk.
- */
+/** All pages of a piece across its files (PDFs and images) as one sequence. */
 export class PageSource {
   private constructor(private readonly pages: PageRef[], private readonly tasks: PDFDocumentLoadingTask[]) {}
 
@@ -29,27 +26,16 @@ export class PageSource {
   }
 
   static async load(files: SheetFile[], urlFor: (f: SheetFile) => string): Promise<PageSource> {
-    const pdfjs = await import('pdfjs-dist');
-    pdfjs.GlobalWorkerOptions.workerSrc = '/pdfjs/pdf.worker.min.mjs';
-
     const pages: PageRef[] = [];
     const tasks: PDFDocumentLoadingTask[] = [];
     for (const f of files) {
       if (f.mimeType === 'application/pdf') {
-        const task: PDFDocumentLoadingTask = pdfjs.getDocument({
-          url: urlFor(f),
-          cMapUrl: '/pdfjs/cmaps/',
-          cMapPacked: true,
-          standardFontDataUrl: '/pdfjs/standard_fonts/',
-          wasmUrl: '/pdfjs/wasm/',
-          iccUrl: '/pdfjs/iccs/',
-          // the backend serves whole files (ETag-cached); no range requests yet
-          disableRange: true,
-          disableStream: true,
-        });
+        const task = await openPdf(urlFor(f));
         tasks.push(task);
         const doc = await task.promise;
-        for (let i = 1; i <= doc.numPages; i++) {
+        // a piece split from a songbook shows only its page range
+        const { first, last } = pageRange(f, doc.numPages);
+        for (let i = first; i <= last; i++) {
           pages.push(new PdfPage(doc, i));
         }
       } else if (f.mimeType.startsWith('image/')) {
@@ -66,6 +52,30 @@ export class PageSource {
   destroy(): void {
     this.tasks.forEach((t) => void t.destroy());
   }
+}
+
+/** Starts loading a PDF with pdf.js (loaded lazily, so it only ends up in the chunks that need it). */
+export async function openPdf(url: string): Promise<PDFDocumentLoadingTask> {
+  const pdfjs = await import('pdfjs-dist');
+  pdfjs.GlobalWorkerOptions.workerSrc = '/pdfjs/pdf.worker.min.mjs';
+  return pdfjs.getDocument({
+    url,
+    cMapUrl: '/pdfjs/cmaps/',
+    cMapPacked: true,
+    standardFontDataUrl: '/pdfjs/standard_fonts/',
+    wasmUrl: '/pdfjs/wasm/',
+    iccUrl: '/pdfjs/iccs/',
+    // the backend serves whole files (ETag-cached); no range requests yet
+    disableRange: true,
+    disableStream: true,
+  });
+}
+
+/** Pages of the document a file shows (1-based, inclusive), clamped to the document. */
+export function pageRange(f: Pick<SheetFile, 'firstPage' | 'lastPage'>, numPages: number): { first: number; last: number } {
+  const first = Math.min(Math.max(f.firstPage ?? 1, 1), numPages);
+  const last = Math.min(Math.max(f.lastPage ?? numPages, first), numPages);
+  return { first, last };
 }
 
 class PdfPage implements PageRef {

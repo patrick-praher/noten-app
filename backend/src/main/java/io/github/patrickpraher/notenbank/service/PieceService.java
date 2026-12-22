@@ -68,16 +68,18 @@ public class PieceService {
         e.delete();
         PieceEntity.getEntityManager().flush();
         for (SheetFileEntity f : files) {
-            deleteContentIfUnused(f.sha256);
+            deleteContentIfUnused(f.sha256, f.pageCount);
         }
     }
 
     /** Removes stored content once no sheet file references its hash any more. */
-    void deleteContentIfUnused(String sha256) {
+    void deleteContentIfUnused(String sha256, Integer pageCount) {
         if (SheetFileEntity.countBySha(sha256) == 0) {
             try {
                 fileStore.delete(FileStore.contentKey(sha256));
-                fileStore.delete(FileStore.thumbnailKey(sha256));
+                for (int page = 1; page <= Math.max(1, pageCount == null ? 1 : pageCount); page++) {
+                    fileStore.delete(FileStore.thumbnailKey(sha256, page));
+                }
             } catch (IOException ex) {
                 LOG.warnf(ex, "Could not delete stored content %s", sha256);
             }

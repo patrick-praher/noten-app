@@ -1,0 +1,97 @@
+<div class="viewer">
+  <div #stage class="stage" [class.fit-width]="layout().fitWidth"
+       (pointerdown)="onPointerDown($event)" (pointerup)="onPointerUp($event)"
+       (pointercancel)="onPointerUp($event)">
+    <div #pages class="pages" [class.double]="layout().pagesPerView === 2"></div>
+  </div>
+
+  @if (loading()) {
+    <div class="center"><mat-spinner diameter="48" /></div>
+  }
+  @if (error(); as message) {
+    <div class="center message">
+      <mat-icon>error_outline</mat-icon>
+      <p>{{ message }}</p>
+      <button mat-flat-button (click)="edit()">Stück bearbeiten</button>
+      <a mat-button routerLink="/">Zur Bibliothek</a>
+    </div>
+  }
+  @if (edgeHint(); as text) {
+    <div class="edge-hint">{{ text }}</div>
+  }
+
+  @if (!menuVisible() && pageCount()) {
+    <div class="page-badge">{{ pageLabel() }}</div>
+  }
+
+  @if (menuVisible()) {
+    <header class="bar top" (pointerdown)="keepMenu()" (pointerup)="scheduleMenuHide()">
+      <a mat-icon-button routerLink="/" aria-label="Zur Bibliothek"><mat-icon>arrow_back</mat-icon></a>
+      <div class="title">
+        <span>{{ piece()?.title }}</span>
+        <small>{{ (piece()?.artists ?? []).concat(piece()?.composers ?? []).join(', ') }}</small>
+      </div>
+      <mat-button-toggle-group [value]="settings.mode()" (change)="setMode($event.value)"
+                               hideSingleSelectionIndicator aria-label="Ansicht">
+        @for (m of modes; track m.value) {
+          <mat-button-toggle [value]="m.value" [attr.aria-label]="m.label" [title]="m.label">
+            <mat-icon>{{ m.icon }}</mat-icon>
+          </mat-button-toggle>
+        }
+      </mat-button-toggle-group>
+      <button mat-icon-button (click)="toggleSettings()" aria-label="Pedal & Einstellungen" title="Pedal & Einstellungen">
+        <mat-icon>settings_remote</mat-icon>
+      </button>
+      <button mat-icon-button (click)="edit()" aria-label="Metadaten bearbeiten" title="Metadaten bearbeiten">
+        <mat-icon>edit</mat-icon>
+      </button>
+      @if (!isFullscreen()) {
+        <button mat-icon-button (click)="toggleFullscreen()" aria-label="Vollbild" title="Vollbild"><mat-icon>fullscreen</mat-icon></button>
+      } @else {
+        <button mat-icon-button (click)="toggleFullscreen()" aria-label="Vollbild beenden" title="Vollbild beenden"><mat-icon>fullscreen_exit</mat-icon></button>
+      }
+    </header>
+
+    @if (pageCount() > 1) {
+      <footer class="bar bottom" (pointerdown)="keepMenu()" (pointerup)="scheduleMenuHide()">
+        <span class="page-label">{{ pageLabel() }}</span>
+        <mat-slider class="slider" min="1" [max]="pageCount()" step="1" discrete>
+          <input matSliderThumb [value]="visible()[0] + 1" (valueChange)="goTo($event - 1)" aria-label="Seite" />
+        </mat-slider>
+      </footer>
+    }
+  }
+
+  @if (settingsOpen()) {
+    <section class="settings" (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()">
+      <header>
+        <h2>Pedal &amp; Bedienung</h2>
+        <button mat-icon-button (click)="toggleSettings()" aria-label="Schließen"><mat-icon>close</mat-icon></button>
+      </header>
+      <p class="hint">Bluetooth-Pedale arbeiten wie eine Tastatur. Tippe auf „Taste lernen“ und drücke dann das Pedal.</p>
+
+      @for (a of actions; track a) {
+        <div class="key-row">
+          <strong>{{ a === 'next' ? 'Weiter' : 'Zurück' }}</strong>
+          <div class="keys">
+            @for (k of keysFor(a); track k) {
+              <button mat-stroked-button class="key" iconPositionEnd (click)="removeKey(a, k)" [attr.aria-label]="'Taste ' + keyLabel(k) + ' entfernen'">
+                {{ keyLabel(k) }} <mat-icon>close</mat-icon>
+              </button>
+            }
+          </div>
+          <button mat-flat-button (click)="learning.set(a)" [disabled]="learning() !== null">
+            {{ learning() === a ? 'Pedal drücken…' : 'Taste lernen' }}
+          </button>
+        </div>
+      }
+      <div class="row">
+        <mat-slide-toggle [checked]="settings.autoFullscreen()" (change)="settings.autoFullscreen.set($event.checked)">
+          Beim Öffnen Vollbild
+        </mat-slide-toggle>
+        <button mat-button (click)="resetKeys()">Standardtasten</button>
+      </div>
+      <p class="hint">Tippen: linkes Drittel zurück, rechtes Drittel weiter, Mitte zeigt die Leiste. Wischen blättert ebenfalls.</p>
+    </section>
+  }
+</div>

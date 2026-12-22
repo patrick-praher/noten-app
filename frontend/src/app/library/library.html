@@ -105,7 +105,8 @@
   @if (view() === 'grid') {
     <div class="grid">
       @for (p of items(); track p.id) {
-        <a class="card" [routerLink]="['/pieces', p.id]">
+        <div class="card-wrap">
+        <a class="card" [routerLink]="open(p)">
           <div class="thumb">
             @if (thumb(p); as src) {
               <img [src]="src" [alt]="p.title" loading="lazy" />
@@ -118,12 +119,15 @@
             <div class="sub">{{ people(p) }}{{ p.year ? ' · ' + p.year : '' }}</div>
           </div>
         </a>
+        <a mat-icon-button class="edit" [routerLink]="['/pieces', p.id]" [attr.aria-label]="p.title + ' bearbeiten'"><mat-icon>edit</mat-icon></a>
+        </div>
       }
     </div>
   } @else {
     <div class="list">
       @for (p of items(); track p.id) {
-        <a class="row" [routerLink]="['/pieces', p.id]">
+        <div class="row-wrap">
+        <a class="row" [routerLink]="open(p)">
           <mat-icon>{{ p.type === 'CHORD_SHEET' ? 'queue_music' : 'description' }}</mat-icon>
           <span class="title">{{ p.title }}</span>
           <span class="sub">{{ people(p) }}</span>
@@ -131,6 +135,8 @@
           <span class="sub year">{{ p.year }}</span>
           <span class="sub key">{{ p.key }}</span>
         </a>
+        <a mat-icon-button [routerLink]="['/pieces', p.id]" [attr.aria-label]="p.title + ' bearbeiten'"><mat-icon>edit</mat-icon></a>
+        </div>
       }
     </div>
   }

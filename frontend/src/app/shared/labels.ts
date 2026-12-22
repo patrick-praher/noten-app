@@ -1,4 +1,6 @@
-import { Instrument, PieceSort, PieceType } from '../api';
+import { Instrument } from '../api/model/instrument';
+import { PieceSort } from '../api/model/pieceSort';
+import { PieceType } from '../api/model/pieceType';
 
 export const TYPE_LABELS: Record<PieceType, string> = {
   SHEET: 'Noten',

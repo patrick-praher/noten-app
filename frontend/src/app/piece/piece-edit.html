@@ -33,9 +33,43 @@
         } @empty {
           <p class="hint">Keine Datei</p>
         }
+        @if (p.files.length || p.type === 'CHORD_SHEET') {
+          <button mat-stroked-button type="button" class="analyse" (click)="reanalyse(form)" [disabled]="analysing()">
+            <mat-icon>auto_fix_high</mat-icon> {{ analysing() ? 'Analysiere …' : 'Neu analysieren' }}
+          </button>
+        }
       </aside>
 
       <div class="fields">
+        @let visible = visibleSuggestions();
+        @if (visible.shown.length || visible.hidden || autoApplied()) {
+            <section class="suggestions span2" aria-label="Vorschläge">
+              @if (visible.shown.length || visible.hidden) {
+                <h2>Vorschläge aus der Datei</h2>
+                <ul>
+                  @for (s of visible.shown; track s.id) {
+                    <li>
+                      <span class="field">{{ fieldLabels[s.field] }}</span>
+                      <span class="value">{{ s.value }}</span>
+                      <span class="source">{{ sourceLabels[s.source] }} · {{ percent(s.confidence) }}</span>
+                      <button mat-icon-button type="button" (click)="accept(s, form)"
+                              [attr.aria-label]="fieldLabels[s.field] + ' ' + s.value + ' übernehmen'"><mat-icon>check</mat-icon></button>
+                      <button mat-icon-button type="button" (click)="reject(s)"
+                              [attr.aria-label]="fieldLabels[s.field] + ' ' + s.value + ' verwerfen'"><mat-icon>close</mat-icon></button>
+                    </li>
+                  }
+                </ul>
+                @if (visible.hidden) {
+                  <button mat-button type="button" class="more" (click)="showWeak.set(true)">
+                    {{ visible.hidden }} {{ visible.hidden === 1 ? 'weiterer unsicherer Vorschlag' : 'weitere unsichere Vorschläge' }}
+                  </button>
+                }
+              }
+              @if (autoApplied()) {
+                <p class="auto"><mat-icon inline>auto_fix_high</mat-icon> Automatisch ausgefüllt: {{ autoApplied() }}</p>
+              }
+            </section>
+        }
         <mat-form-field appearance="outline" class="span2">
           <mat-label>Titel</mat-label>
           <input matInput name="title" [(ngModel)]="draft.title" required maxlength="300" />
@@ -68,8 +102,9 @@
 
         <mat-form-field appearance="outline">
           <mat-label>Jahr</mat-label>
-          <input matInput name="year" type="number" inputmode="numeric" [(ngModel)]="draft.year" min="1000" max="2999" />
-          @if (violations()['year']) { <mat-error>{{ violations()['year'] }}</mat-error> }
+          <input matInput name="year" type="number" inputmode="numeric" [(ngModel)]="draft.year" min="1000" max="2999" #year="ngModel" />
+          @if (year.errors?.['min'] || year.errors?.['max']) { <mat-error>Jahr zwischen 1000 und 2999</mat-error> }
+          @else if (violations()['year']) { <mat-error>{{ violations()['year'] }}</mat-error> }
         </mat-form-field>
         <mat-form-field appearance="outline">
           <mat-label>Tonart</mat-label>
@@ -80,11 +115,13 @@
         </mat-form-field>
         <mat-form-field appearance="outline">
           <mat-label>Tempo (BPM)</mat-label>
-          <input matInput name="tempo" type="number" inputmode="numeric" [(ngModel)]="draft.tempo" min="20" max="400" />
+          <input matInput name="tempo" type="number" inputmode="numeric" [(ngModel)]="draft.tempo" min="20" max="400" #tempo="ngModel" />
+          @if (tempo.errors?.['min'] || tempo.errors?.['max']) { <mat-error>20 bis 400 Schläge pro Minute</mat-error> }
         </mat-form-field>
         <mat-form-field appearance="outline">
           <mat-label>Taktart</mat-label>
-          <input matInput name="timeSignature" [(ngModel)]="draft.timeSignature" pattern="\d{1,2}/\d{1,2}" placeholder="4/4" />
+          <input matInput name="timeSignature" [(ngModel)]="draft.timeSignature" pattern="\d{1,2}/\d{1,2}" placeholder="4/4" #time="ngModel" />
+          @if (time.errors?.['pattern']) { <mat-error>Wie 4/4 oder 6/8</mat-error> }
         </mat-form-field>
         <mat-form-field appearance="outline">
           <mat-label>Schwierigkeit (1–5)</mat-label>

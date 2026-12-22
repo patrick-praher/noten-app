@@ -1,6 +1,8 @@
 package io.github.patrickpraher.notenbank.web;
 
 import io.github.patrickpraher.notenbank.api.PiecesApi;
+import io.github.patrickpraher.notenbank.api.model.BulkUpdate;
+import io.github.patrickpraher.notenbank.api.model.BulkUpdateResult;
 import io.github.patrickpraher.notenbank.api.model.Instrument;
 import io.github.patrickpraher.notenbank.api.model.Piece;
 import io.github.patrickpraher.notenbank.api.model.PieceInput;
@@ -29,6 +31,11 @@ public class PiecesResource implements PiecesApi {
                                 PieceSort sort, Integer page, Integer size) {
         return search.search(new PieceSearch.Criteria(q, type, instrument, artist, composer, genre, tag, key,
                 yearFrom, yearTo, sort, page == null ? 0 : page, size == null ? 50 : size));
+    }
+
+    @Override
+    public BulkUpdateResult bulkUpdatePieces(BulkUpdate bulkUpdate) {
+        return new BulkUpdateResult().updated(pieces.bulkUpdate(bulkUpdate));
     }
 
     @Override

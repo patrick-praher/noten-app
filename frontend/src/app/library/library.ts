@@ -17,6 +17,10 @@ import {
 } from '../api';
 import { thumbnailUrl } from '../shared/urls';
 import { INSTRUMENT_LABELS, SORT_LABELS, TYPE_LABELS } from '../shared/labels';
+import { BulkEdit } from './bulk-edit';
+
+/** Holding a card this long starts selecting */
+const LONG_PRESS_MS = 500;
 
 interface Filters {
   type?: PieceType;
@@ -34,8 +38,9 @@ const PAGE_SIZE = 48;
   selector: 'app-library',
   imports: [
     RouterLink, FormsModule, MatButtonModule, MatButtonToggleModule, MatFormFieldModule, MatIconModule,
-    MatInputModule, MatProgressBarModule, MatSelectModule, MatSnackBarModule,
+    MatInputModule, MatProgressBarModule, MatSelectModule, MatSnackBarModule, BulkEdit,
   ],
+  host: { '(document:keydown.escape)': 'stopSelecting()' },
   templateUrl: './library.html',
   styleUrl: './library.scss',
 })
@@ -66,6 +71,14 @@ export class Library {
   readonly dragOver = signal(false);
   readonly facets = signal<Facets | undefined>(undefined);
   readonly hasMore = computed(() => this.items().length < this.total());
+  /** Selection mode for bulk editing: tapping selects instead of opening */
+  readonly selecting = signal(false);
+  readonly selected = signal<ReadonlySet<string>>(new Set());
+  readonly selectedIds = computed(() => [...this.selected()]);
+  readonly bulkOpen = signal(false);
+  private press?: { id: string; x: number; y: number; timer: ReturnType<typeof setTimeout> };
+  private suppressClick = false;
+
   readonly activeFilterCount = computed(() => Object.values(this.filters()).filter((v) => v).length);
 
   private page = 0;
@@ -114,6 +127,102 @@ export class Library {
   }
 
   /** Pieces with a sheet file open in the viewer, others in the editor. */
+  startSelecting(): void {
+    this.selecting.set(true);
+  }
+
+  stopSelecting(): void {
+    if (this.bulkOpen()) {
+      this.bulkOpen.set(false);
+      return;
+    }
+    this.selecting.set(false);
+    this.selected.set(new Set());
+  }
+
+  isSelected(p: PieceSummary): boolean {
+    return this.selected().has(p.id);
+  }
+
+  toggleSelected(id: string): void {
+    this.selected.update((set) => {
+      const next = new Set(set);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  selectAll(): void {
+    this.selected.set(new Set(this.items().map((p) => p.id)));
+  }
+
+  /** In selection mode the card is no link: Enter and Space select it */
+  onCardKey(event: Event, p: PieceSummary): void {
+    if (!this.selecting()) return;
+    event.preventDefault();
+    this.toggleSelected(p.id);
+  }
+
+  /**
+   * In selection mode a tap selects (the link is switched off then, RouterLink ignores
+   * preventDefault); the click ending the long press that started it must not toggle again.
+   */
+  onCardClick(event: MouseEvent, p: PieceSummary): void {
+    if (this.suppressClick) {
+      this.suppressClick = false;
+      event.preventDefault();
+      return;
+    }
+    if (this.selecting()) {
+      event.preventDefault();
+      this.toggleSelected(p.id);
+    }
+  }
+
+  onCardDown(event: PointerEvent, p: PieceSummary): void {
+    if (!event.isPrimary || event.pointerType === 'mouse' || this.selecting()) return;
+    this.cancelPress();
+    this.press = { id: p.id, x: event.clientX, y: event.clientY, timer: setTimeout(() => this.longPress(p), LONG_PRESS_MS) };
+  }
+
+  /**
+   * Android fires contextmenu (the link menu) on a long press, about when the timer would:
+   * during a touch press it starts selecting instead. A right click with the mouse is left alone.
+   */
+  onCardContext(event: MouseEvent, p: PieceSummary): void {
+    if (this.press?.id === p.id) {
+      event.preventDefault();
+      this.longPress(p);
+    } else if (this.selecting()) {
+      event.preventDefault();
+    }
+  }
+
+  private longPress(p: PieceSummary): void {
+    this.cancelPress();
+    this.suppressClick = true;
+    this.selecting.set(true);
+    this.toggleSelected(p.id);
+  }
+
+  onCardMove(event: PointerEvent): void {
+    if (this.press && Math.hypot(event.clientX - this.press.x, event.clientY - this.press.y) > 10) this.cancelPress();
+  }
+
+  cancelPress(): void {
+    if (this.press) clearTimeout(this.press.timer);
+    this.press = undefined;
+  }
+
+  bulkDone(updated: number): void {
+    this.bulkOpen.set(false);
+    this.stopSelecting();
+    this.snack.open(updated === 1 ? '1 Stück geändert' : `${updated} Stücke geändert`, undefined, { duration: 3000 });
+    this.load(this.params(), true);
+    this.loadFacets();
+  }
+
   open(p: PieceSummary): string[] {
     if (p.type === PieceType.CHORD_SHEET) return ['/pieces', p.id, 'chords'];
     return p.firstFileId ? ['/pieces', p.id, 'play'] : ['/pieces', p.id];

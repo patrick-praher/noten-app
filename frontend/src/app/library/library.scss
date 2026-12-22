@@ -51,3 +51,13 @@
 .more { display: flex; justify-content: center; padding: 24px; }
 
 .upload-status { margin: 4px 0 0; font: var(--mat-sys-body-small); color: var(--mat-sys-on-surface-variant); }
+
+.selection-bar { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; padding: 4px 8px; border-radius: 28px;
+  background: var(--mat-sys-secondary-container); color: var(--mat-sys-on-secondary-container);
+  position: sticky; top: 0; z-index: 3; .spacer { flex: 1; } }
+.selection-count { font: var(--mat-sys-title-small); }
+.card-wrap .check { position: absolute; top: 8px; left: 8px; color: var(--mat-sys-primary); background: var(--mat-sys-surface);
+  border-radius: 50%; pointer-events: none; }
+.card-wrap.selected .card { outline: 3px solid var(--mat-sys-primary); outline-offset: 2px; border-radius: 12px; }
+.row-wrap.selected { background: var(--mat-sys-secondary-container); }
+.card, .row { -webkit-touch-callout: none; user-select: none; }

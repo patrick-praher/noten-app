@@ -9,7 +9,15 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { Facets, FacetsService, Instrument, Piece, PieceInput, PieceType, PiecesService, Problem, SheetFile } from '../api';
+import { firstValueFrom } from 'rxjs';
+import {
+  Facets, FacetsService, Instrument, JobsService, JobStatusEnum, MetadataService, MetadataSuggestion,
+  MetadataSuggestionStatusEnum, Piece, PieceInput, PieceType,
+  PiecesService, Problem, SheetFile,
+} from '../api';
+import {
+  applyToDraft, autoAppliedSummary, FIELD_LABELS, markAccepted, openSuggestions, percent, SOURCE_LABELS, WEAK,
+} from './suggestions';
 import { ChipsField } from '../shared/chips-field';
 import { INSTRUMENT_LABELS, TYPE_LABELS } from '../shared/labels';
 import { fileUrl, thumbnailUrl } from '../shared/urls';
@@ -29,6 +37,8 @@ const KEYS = ['C', 'C#', 'Db', 'D', 'D#', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'G#',
 export class PieceEdit {
   private readonly api = inject(PiecesService);
   private readonly facetsApi = inject(FacetsService);
+  private readonly metadataApi = inject(MetadataService);
+  private readonly jobsApi = inject(JobsService);
   private readonly router = inject(Router);
   private readonly snack = inject(MatSnackBar);
 
@@ -39,6 +49,16 @@ export class PieceEdit {
   readonly facets = signal<Facets | undefined>(undefined);
   readonly saving = signal(false);
   readonly violations = signal<Record<string, string>>({});
+  readonly suggestionList = signal<MetadataSuggestion[]>([]);
+  readonly analysing = signal(false);
+  readonly showWeak = signal(false);
+  /** Suggestions accepted while the form had unsaved changes: confirmed on the server after saving */
+  private acceptedLocally: string[] = [];
+
+  readonly fieldLabels = FIELD_LABELS;
+  readonly sourceLabels = SOURCE_LABELS;
+  readonly percent = percent;
+  readonly autoApplied = computed(() => autoAppliedSummary(this.suggestionList()));
 
   /** Mutable copy edited by the form */
   draft: PieceInput = { title: '' };
@@ -81,7 +101,20 @@ export class PieceEdit {
     this.facetsApi.getFacets().subscribe((f) => this.facets.set(f));
   }
 
+  /** Suggestions that would still change the form (called from the template: the draft is no signal) */
+  openSuggestions(): MetadataSuggestion[] {
+    return openSuggestions(this.suggestionList(), this.draft);
+  }
+
+  /** The open suggestions to list, and how many weak ones are hidden */
+  visibleSuggestions(): { shown: MetadataSuggestion[]; hidden: number } {
+    const open = this.openSuggestions();
+    const shown = this.showWeak() ? open : open.filter((s) => s.confidence >= WEAK);
+    return { shown, hidden: open.length - shown.length };
+  }
+
   private load(id: string): void {
+    this.loadSuggestions(id);
     this.api.getPiece({ pieceId: id }).subscribe({
       next: (p) => this.setPiece(p),
       error: (e: HttpErrorResponse) => {
@@ -89,6 +122,76 @@ export class PieceEdit {
         this.router.navigate(['/']);
       },
     });
+  }
+
+  private loadSuggestions(id: string): void {
+    this.metadataApi.listMetadataSuggestions({ pieceId: id }).subscribe({
+      next: (list) => this.suggestionList.set(list),
+      error: () => this.suggestionList.set([]),
+    });
+  }
+
+  /**
+   * One tap: without unsaved changes the server applies it at once; otherwise it goes into the
+   * form, so it cannot conflict with the user's own edits, and is confirmed after saving.
+   */
+  accept(s: MetadataSuggestion, form: NgForm): void {
+    const p = this.piece();
+    if (!p) return;
+    this.suggestionList.update((list) => markAccepted(list, s));
+    if (form.dirty) {
+      this.draft = applyToDraft(this.draft, s);
+      this.acceptedLocally.push(s.id);
+      form.form.markAsDirty();
+      return;
+    }
+    this.metadataApi.acceptMetadataSuggestion({ pieceId: p.id, suggestionId: s.id }).subscribe({
+      next: (updated) => {
+        this.setPiece(updated);
+        form.resetForm(this.draft);
+      },
+      error: () => {
+        this.snack.open('Vorschlag konnte nicht übernommen werden', 'OK', { duration: 5000 });
+        this.loadSuggestions(p.id);
+      },
+    });
+  }
+
+  reject(s: MetadataSuggestion): void {
+    const p = this.piece();
+    if (!p) return;
+    this.suggestionList.update((list) => list.map((x) => (x.id === s.id ? { ...x, status: MetadataSuggestionStatusEnum.REJECTED } : x)));
+    this.metadataApi.rejectMetadataSuggestion({ pieceId: p.id, suggestionId: s.id }).subscribe({
+      error: () => this.loadSuggestions(p.id),
+    });
+  }
+
+  /** Runs extraction again, e.g. for pieces imported before it existed, and waits for it. */
+  async reanalyse(form: NgForm): Promise<void> {
+    const p = this.piece();
+    if (!p || this.analysing()) return;
+    this.analysing.set(true);
+    const before = this.openSuggestions().length;
+    try {
+      let job = await firstValueFrom(this.metadataApi.extractMetadata({ pieceId: p.id }));
+      for (let i = 0; i < 60 && (job.status === JobStatusEnum.QUEUED || job.status === JobStatusEnum.RUNNING); i++) {
+        await new Promise((r) => setTimeout(r, 500));
+        job = await firstValueFrom(this.jobsApi.getJob({ jobId: job.id }));
+      }
+      if (job.status !== JobStatusEnum.DONE) throw new Error(job.error ?? job.status);
+      this.suggestionList.set(await firstValueFrom(this.metadataApi.listMetadataSuggestions({ pieceId: p.id })));
+      if (form.pristine) {
+        // empty fields may have been filled in
+        this.setPiece(await firstValueFrom(this.api.getPiece({ pieceId: p.id })));
+        form.resetForm(this.draft);
+      }
+      const added = this.openSuggestions().length - before;
+      this.snack.open(added > 0 ? `${added} neue Vorschläge` : 'Keine neuen Vorschläge', undefined, { duration: 3000 });
+    } catch {
+      this.snack.open('Analyse fehlgeschlagen', 'OK', { duration: 5000 });
+    } finally {
+      this.analysing.set(false);
+    }
   }
 
   private setPiece(p: Piece): void {
@@ -103,10 +206,11 @@ export class PieceEdit {
     this.saving.set(true);
     this.violations.set({});
     this.api.updatePiece({ pieceId: p.id, ifMatch: `"${p.version}"`, pieceInput: this.clean(this.draft) }).subscribe({
-      next: (updated) => {
-        this.saving.set(false);
+      next: async (updated) => {
         this.setPiece(updated);
         form.resetForm(this.draft);
+        await this.confirmAccepted(updated.id, form);
+        this.saving.set(false);
         this.snack.open('Gespeichert', undefined, { duration: 2000 });
       },
       error: (e: HttpErrorResponse) => {
@@ -122,6 +226,20 @@ export class PieceEdit {
         }
       },
     });
+  }
+
+  /** The values are saved already; this records the decisions (and gets the new version). */
+  private async confirmAccepted(pieceId: string, form: NgForm): Promise<void> {
+    const ids = this.acceptedLocally;
+    this.acceptedLocally = [];
+    for (const suggestionId of ids) {
+      try {
+        this.setPiece(await firstValueFrom(this.metadataApi.acceptMetadataSuggestion({ pieceId, suggestionId })));
+      } catch {
+        // the value itself is saved; only the decision is lost
+      }
+    }
+    if (ids.length) form.resetForm(this.draft);
   }
 
   remove(): void {

@@ -3,7 +3,7 @@ import { MatIconRegistry } from '@angular/material/icon';
 import { provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
 import { authInterceptor } from './auth/auth.interceptor';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
-import { provideApi } from './api';
+import { provideApi } from './api/provide-api'; // not the barrel: it would pull every API service into the main bundle
 import { routes } from './app.routes';
 
 export const API_BASE = '/api/v1';

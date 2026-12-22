@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
-  title: Noten App API
+  title: Notenbank API
   version: 1.0.0
   description: |
-    API of the Noten App, a self-hosted sheet music and guitar chord sheet reader.
+    API of Notenbank, a self-hosted sheet music and guitar chord sheet reader.
 
     This file is the single source of truth (contract first). The Quarkus server
     interfaces/DTOs and the Angular client are generated from it.

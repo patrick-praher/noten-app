@@ -10,7 +10,7 @@ import { loginUrl } from './login-redirect';
     <section class="box">
       <mat-icon>logout</mat-icon>
       <h1>Abgemeldet</h1>
-      <p>Du hast dich von der Noten-App abgemeldet.</p>
+      <p>Du hast dich von der Notenbank abgemeldet.</p>
       <a mat-flat-button [href]="login"><mat-icon>login</mat-icon> Wieder anmelden</a>
     </section>
   `,

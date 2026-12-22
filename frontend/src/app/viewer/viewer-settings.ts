@@ -1,7 +1,7 @@
 import { effect, Injectable, signal } from '@angular/core';
 import { DEFAULT_KEYS, DisplayMode, KeyBindings } from './navigation';
 
-const PREFIX = 'noten.viewer.';
+const PREFIX = 'notenbank.viewer.';
 
 function load<T>(key: string, fallback: T): T {
   try {
@@ -29,10 +29,10 @@ export class ViewerSettings {
   }
 
   lastPage(pieceId: string): number {
-    return Number(localStorage.getItem(`noten.page.${pieceId}`) ?? 0) || 0;
+    return Number(localStorage.getItem(`notenbank.page.${pieceId}`) ?? 0) || 0;
   }
 
   saveLastPage(pieceId: string, page: number): void {
-    localStorage.setItem(`noten.page.${pieceId}`, String(page));
+    localStorage.setItem(`notenbank.page.${pieceId}`, String(page));
   }
 }

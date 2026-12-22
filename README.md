@@ -1,4 +1,6 @@
-# Noten App 🎼
+# Notenbank 🎼
+
+*Die Bank für deine Noten.* – In German, *Noten* are both sheet music and bank notes.
 
 Self-hosted sheet music and guitar chord/tab reader, optimised for Android tablets.
 

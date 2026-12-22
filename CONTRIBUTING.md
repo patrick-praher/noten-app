@@ -28,12 +28,12 @@ and open `http://<your-computer-ip>:4200` in Chrome.
 
 ## Login during development
 
-Dev and test mode run **without login** (`noten.auth.enabled=false`); all data belongs to the user `local`.
+Dev and test mode run **without login** (`notenbank.auth.enabled=false`); all data belongs to the user `local`.
 To try the real OIDC flow locally, register `http://localhost:4200/api/v1/auth/callback` at your
 provider and start the backend with
 
 ```bash
-./mvnw quarkus:dev -Dnoten.auth.enabled=true \
+./mvnw quarkus:dev -Dnotenbank.auth.enabled=true \
   -Dquarkus.oidc.auth-server-url=https://sso.example.org/webman/sso \
   -Dquarkus.oidc.client-id=… -Dquarkus.oidc.credentials.secret=… \
   -Dquarkus.http.host-validation.require-localhost=false

@@ -55,7 +55,7 @@ export class Library {
   readonly filters = signal<Filters>({});
   readonly sort = signal<PieceSort | undefined>(undefined);
   readonly view = signal<'grid' | 'list'>(
-    (localStorage.getItem('noten.libraryView') as 'grid' | 'list') ?? 'grid');
+    (localStorage.getItem('notenbank.libraryView') as 'grid' | 'list') ?? 'grid');
 
   readonly items = signal<PieceSummary[]>([]);
   readonly total = signal(0);
@@ -76,7 +76,7 @@ export class Library {
       const params = this.params();
       untracked(() => this.load(params, true));
     });
-    effect(() => localStorage.setItem('noten.libraryView', this.view()));
+    effect(() => localStorage.setItem('notenbank.libraryView', this.view()));
     this.loadFacets();
   }
 

@@ -36,14 +36,14 @@ docker compose up -d --build
 ## Remote host without the repository (e.g. Synology NAS)
 
 ```bash
-deploy/deploy-remote.sh user@nas /volume2/docker/noten-app
+deploy/deploy-remote.sh user@nas /volume2/docker/notenbank
 ```
 
 builds locally and copies `compose.yaml` plus the build artifacts (`build/`) to the server,
 keeping `data/` and `.env`. On the server create `.env` once (with `BUILD_ROOT=./build`), then:
 
 ```bash
-cd /volume2/docker/noten-app && sudo docker compose up -d --build
+cd /volume2/docker/notenbank && sudo docker compose up -d --build
 ```
 
 Data lives in `data/postgres` and `data/files` – include them in backups

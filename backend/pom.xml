@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
-    <groupId>io.github.patrickpraher.noten</groupId>
+    <groupId>io.github.patrickpraher.notenbank</groupId>
     <artifactId>backend</artifactId>
     <version>1.0.0-SNAPSHOT</version>
     <packaging>quarkus</packaging>
@@ -120,8 +120,8 @@
                         <configuration>
                             <inputSpec>${api.spec}</inputSpec>
                             <generatorName>jaxrs-spec</generatorName>
-                            <apiPackage>io.github.patrickpraher.noten.api</apiPackage>
-                            <modelPackage>io.github.patrickpraher.noten.api.model</modelPackage>
+                            <apiPackage>io.github.patrickpraher.notenbank.api</apiPackage>
+                            <modelPackage>io.github.patrickpraher.notenbank.api.model</modelPackage>
                             <!-- multipart upload and binary downloads are implemented by hand with Quarkus REST types -->
                             <apisToGenerate>Pieces,Facets,Auth</apisToGenerate>
                             <generateSupportingFiles>false</generateSupportingFiles>

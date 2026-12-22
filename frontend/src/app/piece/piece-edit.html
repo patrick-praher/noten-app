@@ -5,6 +5,9 @@
       <h1>{{ p.title }}</h1>
       <span class="spacer"></span>
       <button mat-icon-button type="button" (click)="remove()" aria-label="Löschen"><mat-icon>delete</mat-icon></button>
+      @if (p.files.length) {
+        <a mat-stroked-button [routerLink]="['/pieces', p.id, 'play']"><mat-icon>play_arrow</mat-icon> Spielen</a>
+      }
       <button mat-flat-button type="submit" [disabled]="saving() || form.invalid || form.pristine">
         <mat-icon>save</mat-icon> Speichern
       </button>
@@ -14,7 +17,7 @@
     <div class="layout">
       <aside class="files">
         @for (f of p.files; track f.id) {
-          <a class="file" [href]="fileUrl(p.id, f.id)" target="_blank" rel="noopener">
+          <a class="file" [routerLink]="['/pieces', p.id, 'play']">
             <img [src]="thumbnailUrl(p.id, f.id)" [alt]="f.filename" />
             <span>{{ f.filename }}</span>
             <small>{{ f.pageCount }} {{ f.pageCount === 1 ? 'Seite' : 'Seiten' }} · {{ (f.size / 1024 / 1024).toFixed(1) }} MB</small>

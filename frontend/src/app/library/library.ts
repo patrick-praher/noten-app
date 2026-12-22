@@ -111,6 +111,11 @@ export class Library {
     return labels[value] ?? value;
   }
 
+  /** Pieces with a sheet file open in the viewer, others in the editor. */
+  open(p: PieceSummary): string[] {
+    return p.firstFileId ? ['/pieces', p.id, 'play'] : ['/pieces', p.id];
+  }
+
   thumb(p: PieceSummary): string | undefined {
     return p.firstFileId ? thumbnailUrl(p.id, p.firstFileId) : undefined;
   }

@@ -1,0 +1,354 @@
+import {
+  Component, computed, DestroyRef, effect, ElementRef, inject, input, signal, untracked, viewChild,
+} from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatIconModule } from '@angular/material/icon';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSliderModule } from '@angular/material/slider';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { firstValueFrom } from 'rxjs';
+import { Piece, PiecesService } from '../api';
+import { fileUrl } from '../shared/urls';
+import {
+  Action, actionForKey, alignToView, bindKey, DEFAULT_KEYS, DisplayMode, keyLabel, Layout, neighbourViews,
+  resolveLayout, swipeAction, tapZone, turn, visiblePages,
+} from './navigation';
+import { PageSource } from './page-source';
+import { RenderCache } from './render-cache';
+import { ViewerSettings } from './viewer-settings';
+
+const PAGE_GAP = 4;
+const MENU_HIDE_MS = 3000;
+
+/**
+ * Full-screen sheet music reader for tablets: tap zones, swipe and Bluetooth pedal page turns,
+ * one or two pages depending on orientation, pre-rendered neighbour pages, screen wake lock.
+ */
+@Component({
+  selector: 'app-sheet-viewer',
+  imports: [
+    RouterLink, MatButtonModule, MatButtonToggleModule, MatIconModule, MatProgressSpinnerModule,
+    MatSliderModule, MatSlideToggleModule,
+  ],
+  templateUrl: './sheet-viewer.html',
+  styleUrl: './sheet-viewer.scss',
+  host: {
+    '(document:keydown)': 'onKey($event)',
+    '(document:visibilitychange)': 'onVisibilityChange()',
+    '(document:fullscreenchange)': 'onFullscreenChange()',
+  },
+})
+export class SheetViewer {
+  private readonly api = inject(PiecesService);
+  private readonly router = inject(Router);
+  readonly settings = inject(ViewerSettings);
+
+  /** Route parameter */
+  readonly id = input.required<string>();
+
+  private readonly stage = viewChild.required<ElementRef<HTMLElement>>('stage');
+  private readonly pagesEl = viewChild.required<ElementRef<HTMLElement>>('pages');
+
+  readonly piece = signal<Piece | undefined>(undefined);
+  readonly pageCount = signal(0);
+  readonly first = signal(0);
+  readonly layout = signal<Layout>({ pagesPerView: 1, fitWidth: false });
+  readonly loading = signal(true);
+  readonly error = signal<string | null>(null);
+  readonly menuVisible = signal(true);
+  readonly settingsOpen = signal(false);
+  readonly learning = signal<Action | null>(null);
+  readonly edgeHint = signal<string | null>(null);
+  readonly isFullscreen = signal(!!document.fullscreenElement);
+
+  readonly visible = computed(() => visiblePages(this.first(), this.pageCount(), this.layout()));
+  readonly pageLabel = computed(() => {
+    const v = this.visible();
+    if (!v.length) return '';
+    const range = v.length > 1 ? `${v[0] + 1}–${v[v.length - 1] + 1}` : `${v[0] + 1}`;
+    return `${range} / ${this.pageCount()}`;
+  });
+  readonly keyLabel = keyLabel;
+  readonly actions: Action[] = ['next', 'prev'];
+  readonly modes: { value: DisplayMode; icon: string; label: string }[] = [
+    { value: 'auto', icon: 'screen_rotation', label: 'Automatisch (hoch: 1 Seite, quer: 2 Seiten)' },
+    { value: 'single', icon: 'description', label: 'Eine Seite' },
+    { value: 'double', icon: 'menu_book', label: 'Zwei Seiten' },
+    { value: 'width', icon: 'fit_page_width', label: 'Seitenbreite (scrollen)' },
+  ];
+
+  private source?: PageSource;
+  private cache?: RenderCache;
+  private showToken = 0;
+  private menuTimer?: ReturnType<typeof setTimeout>;
+  private hintTimer?: ReturnType<typeof setTimeout>;
+  private resizeTimer?: ReturnType<typeof setTimeout>;
+  private wakeLock?: WakeLockSentinel;
+  private enteredFullscreen = false;
+  private pointer?: { x: number; y: number; id: number };
+
+  constructor() {
+    // the click that opened the viewer still counts as user activation → fullscreen is allowed
+    if (this.settings.autoFullscreen()) this.enterFullscreen();
+    void this.requestWakeLock();
+    this.scheduleMenuHide();
+
+    effect(() => {
+      const id = this.id();
+      untracked(() => void this.open(id));
+    });
+    // display mode changed in the toolbar
+    effect(() => {
+      this.settings.mode();
+      untracked(() => this.applyLayout());
+    });
+
+    const observer = new ResizeObserver(() => {
+      clearTimeout(this.resizeTimer);
+      this.resizeTimer = setTimeout(() => this.applyLayout(), 120);
+    });
+    effect(() => observer.observe(this.stage().nativeElement));
+
+    inject(DestroyRef).onDestroy(() => {
+      observer.disconnect();
+      clearTimeout(this.menuTimer);
+      clearTimeout(this.hintTimer);
+      clearTimeout(this.resizeTimer);
+      this.source?.destroy();
+      void this.wakeLock?.release().catch(() => undefined);
+      if (this.enteredFullscreen && document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+    });
+  }
+
+  // ---- loading & rendering ------------------------------------------------------
+
+  private async open(id: string): Promise<void> {
+    this.loading.set(true);
+    this.error.set(null);
+    try {
+      const piece = await firstValueFrom(this.api.getPiece({ pieceId: id }));
+      this.piece.set(piece);
+      if (!piece.files.length) {
+        this.error.set('Dieses Stück hat keine Notendatei.');
+        return;
+      }
+      this.source?.destroy();
+      this.source = await PageSource.load(piece.files, (f) => fileUrl(piece.id, f.id));
+      this.cache = new RenderCache(this.source);
+      this.pageCount.set(this.source.count);
+      this.first.set(this.settings.lastPage(id));
+      this.applyLayout();
+    } catch (e) {
+      console.error(e);
+      this.error.set('Die Noten konnten nicht geladen werden.');
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  /** Recomputes layout and render size after load, resize/rotation or a mode change. */
+  private applyLayout(): void {
+    if (!this.cache) return;
+    const el = this.stage().nativeElement;
+    const width = el.clientWidth;
+    const height = el.clientHeight;
+    if (!width || !height) return;
+    const layout = resolveLayout(this.settings.mode(), width, height);
+    this.layout.set(layout);
+    this.first.set(alignToView(this.first(), this.pageCount(), layout));
+    const n = layout.pagesPerView;
+    this.cache.setBox({
+      width: (width - PAGE_GAP * (n - 1)) / n,
+      height,
+      fitWidth: layout.fitWidth,
+      dpr: window.devicePixelRatio || 1,
+    });
+    void this.show('keep');
+  }
+
+  private async show(scroll: 'top' | 'bottom' | 'keep' = 'top'): Promise<void> {
+    const cache = this.cache;
+    if (!cache) return;
+    const token = ++this.showToken;
+    const pages = this.visible();
+    let canvases: HTMLCanvasElement[];
+    try {
+      canvases = await Promise.all(pages.map((i) => cache.get(i)));
+    } catch (e) {
+      if (token === this.showToken && !isStale(e)) {
+        console.error(e);
+        this.error.set('Seite konnte nicht dargestellt werden.');
+      }
+      return;
+    }
+    if (token !== this.showToken) return; // a newer turn won the race
+    this.pagesEl().nativeElement.replaceChildren(...canvases);
+    const stage = this.stage().nativeElement;
+    if (scroll === 'top') stage.scrollTop = 0;
+    if (scroll === 'bottom') stage.scrollTop = stage.scrollHeight;
+    this.settings.saveLastPage(this.id(), pages[0]);
+    cache.prefetch(neighbourViews(this.first(), this.pageCount(), this.layout()).flat());
+  }
+
+  // ---- page turning ----------------------------------------------------------
+
+  turnPage(action: Action): void {
+    if (!this.cache) return;
+    const layout = this.layout();
+    const stage = this.stage().nativeElement;
+    if (layout.fitWidth) {
+      // in fit-width mode a pedal press first scrolls through the page
+      const step = stage.clientHeight * 0.85;
+      if (action === 'next' && stage.scrollTop + stage.clientHeight < stage.scrollHeight - 2) {
+        stage.scrollBy({ top: step, behavior: 'smooth' });
+        return;
+      }
+      if (action === 'prev' && stage.scrollTop > 2) {
+        stage.scrollBy({ top: -step, behavior: 'smooth' });
+        return;
+      }
+    }
+    const target = turn(this.first(), this.pageCount(), layout, action);
+    if (target === null) {
+      this.hint(action === 'next' ? 'Ende' : 'Anfang');
+      return;
+    }
+    this.first.set(target);
+    void this.show(action === 'prev' && layout.fitWidth ? 'bottom' : 'top');
+  }
+
+  goTo(page: number): void {
+    this.first.set(alignToView(page, this.pageCount(), this.layout()));
+    void this.show();
+  }
+
+  onKey(event: KeyboardEvent): void {
+    const learning = this.learning();
+    if (learning) {
+      event.preventDefault();
+      if (event.key !== 'Escape') this.settings.keys.update((k) => bindKey(k, learning, event.key));
+      this.learning.set(null);
+      return;
+    }
+    const target = event.target;
+    if (target instanceof Element && target.closest('input, textarea, [contenteditable]')) return;
+    const action = actionForKey(event.key, this.settings.keys());
+    if (!action) return;
+    event.preventDefault();
+    if (event.repeat) return; // a held pedal must not race through the piece
+    this.turnPage(action);
+  }
+
+  onPointerDown(event: PointerEvent): void {
+    if (!event.isPrimary) return;
+    this.pointer = { x: event.clientX, y: event.clientY, id: event.pointerId };
+  }
+
+  onPointerUp(event: PointerEvent): void {
+    const start = this.pointer;
+    this.pointer = undefined;
+    if (!start || start.id !== event.pointerId) return;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    const swipe = swipeAction(dx, dy);
+    if (swipe && !this.layout().fitWidth) {
+      this.turnPage(swipe);
+      return;
+    }
+    if (Math.hypot(dx, dy) > 12) return; // a scroll or an aborted swipe
+    const rect = this.stage().nativeElement.getBoundingClientRect();
+    const zone = tapZone(event.clientX - rect.left, rect.width);
+    if (zone === 'menu') this.toggleMenu();
+    else this.turnPage(zone);
+  }
+
+  // ---- chrome ------------------------------------------------------------------
+
+  toggleMenu(): void {
+    this.menuVisible.update((v) => !v);
+    if (this.menuVisible()) this.scheduleMenuHide();
+  }
+
+  keepMenu(): void {
+    clearTimeout(this.menuTimer);
+  }
+
+  scheduleMenuHide(): void {
+    clearTimeout(this.menuTimer);
+    this.menuTimer = setTimeout(() => {
+      if (!this.settingsOpen()) this.menuVisible.set(false);
+    }, MENU_HIDE_MS);
+  }
+
+  toggleSettings(): void {
+    this.settingsOpen.update((v) => !v);
+    this.learning.set(null);
+    if (!this.settingsOpen()) this.scheduleMenuHide();
+  }
+
+  setMode(mode: DisplayMode): void {
+    this.settings.mode.set(mode);
+    this.scheduleMenuHide();
+  }
+
+  removeKey(action: Action, key: string): void {
+    this.settings.keys.update((k) => ({ ...k, [action]: k[action].filter((x) => x !== key) }));
+  }
+
+  resetKeys(): void {
+    this.settings.keys.set(DEFAULT_KEYS);
+  }
+
+  toggleFullscreen(): void {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else this.enterFullscreen();
+  }
+
+  keysFor(action: Action): string[] {
+    return this.settings.keys()[action];
+  }
+
+  onFullscreenChange(): void {
+    this.isFullscreen.set(!!document.fullscreenElement);
+  }
+
+  edit(): void {
+    void this.router.navigate(['/pieces', this.id()]);
+  }
+
+  private enterFullscreen(): void {
+    if (!document.fullscreenEnabled || document.fullscreenElement) return;
+    document.documentElement.requestFullscreen({ navigationUI: 'hide' })
+      .then(() => (this.enteredFullscreen = true))
+      .catch(() => undefined); // not allowed without user activation – the button still works
+  }
+
+  private hint(text: string): void {
+    this.edgeHint.set(text);
+    clearTimeout(this.hintTimer);
+    this.hintTimer = setTimeout(() => this.edgeHint.set(null), 1200);
+  }
+
+  // ---- screen wake lock ----------------------------------------------------------
+
+  onVisibilityChange(): void {
+    // the browser releases the wake lock whenever the tab is hidden
+    if (document.visibilityState === 'visible') void this.requestWakeLock();
+  }
+
+  private async requestWakeLock(): Promise<void> {
+    try {
+      if ('wakeLock' in navigator && document.visibilityState === 'visible') {
+        this.wakeLock = await navigator.wakeLock.request('screen');
+      }
+    } catch {
+      // not supported or denied (e.g. battery saver) – the viewer still works
+    }
+  }
+}
+
+function isStale(e: unknown): boolean {
+  return e instanceof Error && (e.message === 'stale' || e.message === 'evicted');
+}

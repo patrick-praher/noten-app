@@ -16,6 +16,10 @@
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   gap: 16px;
 }
+.card-wrap { position: relative;
+  .edit { position: absolute; top: 4px; right: 4px; background: rgba(255, 255, 255, .85); } }
+.row-wrap { display: flex; align-items: center; border-bottom: 1px solid var(--mat-sys-outline-variant);
+  .row { flex: 1; border-bottom: none; } }
 .card {
   display: flex; flex-direction: column; text-decoration: none; color: inherit;
   border-radius: 12px; overflow: hidden; background: var(--mat-sys-surface-container);

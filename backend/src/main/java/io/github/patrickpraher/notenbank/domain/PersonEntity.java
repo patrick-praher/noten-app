@@ -30,14 +30,21 @@ public class PersonEntity extends PanacheEntityBase {
         return find("owner = ?1 and lower(name) = lower(?2)", owner, name).firstResultOptional();
     }
 
-    /** Returns the existing person with this name or creates a new one. */
+    /**
+     * Returns the existing person with this name or creates a new one. Safe when several requests
+     * create the same person at the same time: the insert waits for a concurrent one and then
+     * leaves it alone instead of failing on the unique index.
+     */
     public static PersonEntity findOrCreate(String owner, String name) {
         return findByName(owner, name).orElseGet(() -> {
-            PersonEntity p = new PersonEntity();
-            p.owner = owner;
-            p.name = name;
-            p.persist();
-            return p;
+            getEntityManager().createNativeQuery("""
+                            insert into person (id, owner, name) values (?1, ?2, ?3)
+                            on conflict (owner, (lower(name))) do nothing""")
+                    .setParameter(1, UUID.randomUUID())
+                    .setParameter(2, owner)
+                    .setParameter(3, name)
+                    .executeUpdate();
+            return findByName(owner, name).orElseThrow();
         });
     }
 }

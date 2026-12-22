@@ -49,3 +49,5 @@
 .empty { text-align: center; padding: 48px 16px; color: var(--mat-sys-on-surface-variant);
   mat-icon { font-size: 64px; width: 64px; height: 64px; } }
 .more { display: flex; justify-content: center; padding: 24px; }
+
+.upload-status { margin: 4px 0 0; font: var(--mat-sys-body-small); color: var(--mat-sys-on-surface-variant); }

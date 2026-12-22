@@ -10,7 +10,8 @@
     "build": "ng build",
     "pretest": "npm run generate:api",
     "test": "ng test",
-    "watch": "ng build --watch --configuration development"
+    "watch": "ng build --watch --configuration development",
+    "lint": "ng lint"
   },
   "private": true,
   "packageManager": "npm@11.21.3",
@@ -31,10 +32,14 @@
     "@angular/build": "^22.3.2",
     "@angular/cli": "^22.3.2",
     "@angular/compiler-cli": "^22.3.0",
+    "@eslint/js": "^10.0.1",
     "@openapitools/openapi-generator-cli": "^2.44.1",
+    "angular-eslint": "22.9.0",
+    "eslint": "^10.17.0",
     "jsdom": "^31.0.0",
     "prettier": "^3.8.1",
     "typescript": "~6.0.2",
+    "typescript-eslint": "8.73.0",
     "vitest": "^5.0.0"
   }
 }

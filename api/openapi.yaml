@@ -192,12 +192,22 @@ paths:
     get:
       tags: [Files]
       operationId: downloadFile
-      summary: Download a stored file (supports ETag / If-None-Match)
+      summary: Download a stored file (supports ETag / If-None-Match and single byte ranges)
+      parameters:
+        - name: Range
+          in: header
+          description: A single byte range, e.g. `bytes=0-65535` or `bytes=-1024`. Several ranges are answered with the whole file.
+          schema: { type: string }
+        - name: If-Range
+          in: header
+          description: The ETag the client holds; the range is only honoured if it still matches.
+          schema: { type: string }
       responses:
         '200':
           description: File content
           headers:
             ETag: { schema: { type: string } }
+            Accept-Ranges: { schema: { type: string, enum: [bytes] } }
           content:
             application/pdf:
               schema: { type: string, format: binary }
@@ -205,8 +215,20 @@ paths:
               schema: { type: string, format: binary }
             image/jpeg:
               schema: { type: string, format: binary }
+        '206':
+          description: The requested byte range
+          headers:
+            Content-Range: { schema: { type: string, example: 'bytes 0-65535/1048576' } }
+            ETag: { schema: { type: string } }
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
         '304': { description: Not modified }
         '404': { $ref: '#/components/responses/NotFound' }
+        '416':
+          description: The range lies outside the file
+          headers:
+            Content-Range: { schema: { type: string, example: 'bytes */1048576' } }
 
   /pieces/{pieceId}/files/{fileId}/thumbnail:
     parameters:

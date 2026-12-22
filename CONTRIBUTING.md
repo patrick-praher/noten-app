@@ -60,6 +60,7 @@ The running backend serves the contract unchanged at `/q/openapi`.
 ```bash
 cd backend && ./mvnw verify       # unit + @QuarkusTest REST tests against PostgreSQL
 cd frontend && npm test -- --watch=false
+cd frontend && npm run lint           # ESLint incl. template accessibility rules
 ```
 
 ## Conventions

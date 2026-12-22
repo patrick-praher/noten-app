@@ -141,6 +141,9 @@ class ExtractionCorpusTest {
                 new Case("Title - Artist with the artist already in the library", "Wonderwall - Oasis.pdf",
                         new SheetPdf(), 1, true, Set.of("oasis"),
                         List.of(auto(TITLE, "Wonderwall"), auto(ARTIST, "Oasis")), List.of()),
+                of("Surname in the file name, full name on the page", "Hoffmann - Abendlicht.pdf",
+                        new SheetPdf().text("Abendlicht am See", 22, CENTER, 60).text("Music by Greta Hoffmann", 10, LEFT, 95).body(1),
+                        List.of(auto(TITLE, "Abendlicht am See"), auto(COMPOSER, "Greta Hoffmann")), ARTIST),
                 of("Arranger in the document info", "Greensleeves.pdf",
                         new SheetPdf().title("Greensleeves").author("arr. Greta Koch"),
                         List.of(auto(TITLE, "Greensleeves"), suggest(ARRANGER, "Greta Koch")), COMPOSER));

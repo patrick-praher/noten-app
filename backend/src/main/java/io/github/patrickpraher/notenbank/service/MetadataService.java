@@ -3,6 +3,7 @@ package io.github.patrickpraher.notenbank.service;
 import io.github.patrickpraher.notenbank.api.model.MetadataField;
 import io.github.patrickpraher.notenbank.api.model.MetadataSuggestion;
 import io.github.patrickpraher.notenbank.api.model.Piece;
+import io.github.patrickpraher.notenbank.api.model.SuggestionSource;
 import io.github.patrickpraher.notenbank.domain.CreditRole;
 import io.github.patrickpraher.notenbank.domain.MetadataSuggestionEntity;
 import io.github.patrickpraher.notenbank.domain.MetadataSuggestionEntity.Status;
@@ -28,10 +29,12 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -93,7 +96,7 @@ public class MetadataService {
      * single surest finding is kept. Values that do not fit their field are dropped.
      */
     static List<Candidate> merge(List<Candidate> candidates) {
-        Map<String, List<Candidate>> byValue = candidates.stream()
+        Map<String, List<Candidate>> byValue = resolveSurnames(candidates).stream()
                 .filter(c -> Values.valid(c.field(), c.value()))
                 .collect(Collectors.groupingBy(c -> c.field() + "\u0000" + Values.fold(c.value()),
                         LinkedHashMap::new, Collectors.toList()));
@@ -112,6 +115,46 @@ public class MetadataService {
         }
         merged.sort(Comparator.comparing(Candidate::field).thenComparing(Candidate::confidence, Comparator.reverseOrder()));
         return merged;
+    }
+
+    private static final Set<MetadataField> PEOPLE = EnumSet.of(
+            MetadataField.ARTIST, MetadataField.COMPOSER, MetadataField.ARRANGER, MetadataField.LYRICIST);
+
+    /**
+     * "Hoffmann - Abendlicht.pdf" next to "Music by Greta Hoffmann" on the page: the single name
+     * from the file name confirms the full name instead of becoming another artist, and the
+     * swapped reading of the file name (title "Hoffmann") is dropped.
+     */
+    static List<Candidate> resolveSurnames(List<Candidate> candidates) {
+        Map<String, Candidate> fullBySurname = new LinkedHashMap<>();
+        for (Candidate c : candidates) {
+            if (PEOPLE.contains(c.field()) && c.source() != SuggestionSource.FILENAME
+                    && c.value().contains(" ")) {
+                String surname = c.value().substring(c.value().lastIndexOf(' ') + 1);
+                fullBySurname.putIfAbsent(Values.fold(surname), c);
+            }
+        }
+        if (fullBySurname.isEmpty()) {
+            return candidates;
+        }
+        List<Candidate> result = new ArrayList<>();
+        boolean confirmed = false;
+        for (Candidate c : candidates) {
+            Candidate full = c.source() == SuggestionSource.FILENAME
+                    && !c.value().contains(" ") ? fullBySurname.get(Values.fold(c.value())) : null;
+            if (full != null && PEOPLE.contains(c.field())) {
+                result.add(new Candidate(full.field(), full.value(), c.confidence(), c.source()));
+                confirmed = true;
+            } else if (full == null || c.field() != MetadataField.TITLE) {
+                result.add(c);
+            }
+        }
+        if (confirmed) {
+            // the reading with person and title swapped is now ruled out
+            result.removeIf(c -> c.source() == SuggestionSource.FILENAME
+                    && c.confidence() <= 0.3);
+        }
+        return result;
     }
 
     /** New values become pending suggestions; known ones keep their status (a rejection stays). */

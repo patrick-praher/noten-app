@@ -222,12 +222,13 @@ Priority: **E** = essential (MVP), **A** = advanced.
 | `GET /pieces` | search/filter/sort/paginate (`q`, `type`, `artist`, `genre`, `yearFrom`, `yearTo`, `key`, `tag`, `instrument`, `sort`, `page`, `size`) |
 | `POST /pieces` | create piece (metadata only) |
 | `GET/PUT/PATCH/DELETE /pieces/{id}` | read/update/delete |
-| `POST /pieces/import` | multipart upload of files → creates pieces + extraction jobs |
+| `POST /pieces/import` | multipart upload of files → creates pieces and extracts metadata in the same transaction (recorded as a finished job) |
 | `GET /pieces/{id}/files/{fileId}` | download (Range + ETag) |
 | `GET /pieces/{id}/files/{fileId}/pages/{n}/thumbnail` | thumbnail |
 | `GET/PUT /pieces/{id}/chordsheet` | ChordPro source |
 | *(client-side)* | plain text → ChordPro conversion runs in the browser (`chords/convert.ts`) for a live preview |
-| `GET /pieces/{id}/metadata-suggestions`, `POST …/{sid}/accept` | extraction results |
+| `GET /pieces/{id}/metadata-suggestions`, `POST …/{sid}/accept`, `POST …/{sid}/reject` | extraction results; values ≥ 0.75 confidence fill empty fields on import |
+| `POST /pieces/{id}/extract` | run extraction again in the background (202 + job) |
 | `GET/PUT /pieces/{id}/settings` | per-user view settings (transpose, capo, crop…) |
 | `GET /facets` | values + counts for filters (artists, genres, years, tags) |
 | `GET/POST /setlists`, `GET/PUT/DELETE /setlists/{id}` | setlists |

@@ -5,6 +5,7 @@ import io.github.patrickpraher.notenbank.api.model.ChordSheet;
 import io.github.patrickpraher.notenbank.api.model.ChordSheetInput;
 import io.github.patrickpraher.notenbank.domain.ChordSheetEntity;
 import io.github.patrickpraher.notenbank.domain.PieceEntity;
+import io.github.patrickpraher.notenbank.service.JobService;
 import io.github.patrickpraher.notenbank.service.PieceService;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.NotFoundException;
@@ -16,9 +17,11 @@ import java.util.UUID;
 public class ChordSheetsResource implements ChordSheetsApi {
 
     private final PieceService pieces;
+    private final JobService jobs;
 
-    public ChordSheetsResource(PieceService pieces) {
+    public ChordSheetsResource(PieceService pieces, JobService jobs) {
         this.pieces = pieces;
+        this.jobs = jobs;
     }
 
     @Override
@@ -45,6 +48,7 @@ public class ChordSheetsResource implements ChordSheetsApi {
         sheet.updatedAt = Instant.now();
         piece.touch(); // lyrics go into the search text
         sheet.persist();
+        jobs.extractMetadataNow(piece); // {title}, {artist}, {key} … as suggestions
         return toApi(sheet);
     }
 

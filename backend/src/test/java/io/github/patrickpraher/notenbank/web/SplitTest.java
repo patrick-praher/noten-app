@@ -76,9 +76,10 @@ class SplitTest {
     @Test
     void splitCreatesPiecesWithPageRangesAndRemovesTheBook() throws IOException {
         Imported book = importBook("Jazz Standards");
+        int version = given().get("/api/v1/pieces/" + book.pieceId()).then().extract().path("version");
         given().contentType(ContentType.JSON).body(Map.of("instruments", List.of("PIANO"), "title", "Jazz Standards",
                         "genres", List.of("Jazz"), "artists", List.of("Various")))
-                .header("If-Match", "0")
+                .header("If-Match", "\"" + version + "\"")
                 .when().put("/api/v1/pieces/" + book.pieceId())
                 .then().statusCode(200);
 

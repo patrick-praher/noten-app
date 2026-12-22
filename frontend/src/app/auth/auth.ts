@@ -1,7 +1,8 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { AuthService, CurrentUser } from '../api';
+import { AuthService } from '../api/api/auth.service';
+import { CurrentUser } from '../api/model/currentUser';
 
 /** The logged-in user and login/logout actions. */
 @Injectable({ providedIn: 'root' })

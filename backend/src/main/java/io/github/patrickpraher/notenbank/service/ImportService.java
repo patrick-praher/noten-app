@@ -34,11 +34,13 @@ public class ImportService {
     private final FileStore store;
     private final ThumbnailService thumbnails;
     private final CurrentUser user;
+    private final JobService jobs;
 
-    public ImportService(FileStore store, ThumbnailService thumbnails, CurrentUser user) {
+    public ImportService(FileStore store, ThumbnailService thumbnails, CurrentUser user, JobService jobs) {
         this.store = store;
         this.thumbnails = thumbnails;
         this.user = user;
+        this.jobs = jobs;
     }
 
     @Transactional
@@ -110,6 +112,7 @@ public class ImportService {
         LOG.infof("Imported %s as piece %s", filename, piece.id);
         item.setStatus(ImportItem.StatusEnum.CREATED);
         item.setPieceId(piece.id);
+        item.setJobId(jobs.extractMetadataNow(piece).id); // suggestions, sure values filled in
         return item;
     }
 

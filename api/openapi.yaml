@@ -25,6 +25,13 @@ tags:
     description: ChordPro text of chord sheets (rendered and transposed in the browser)
   - name: Facets
     description: Filter values for the library
+  - name: Metadata
+    description: |
+      Metadata suggestions extracted automatically from PDF info/XMP, the file name, the text layer
+      of page 1 and ChordPro directives. Suggestions with high confidence fill empty fields
+      directly; the others wait until the user accepts or rejects them.
+  - name: Jobs
+    description: Background work such as metadata extraction
   - name: Auth
     description: |
       Login via OpenID Connect (e.g. Synology SSO Server). The backend runs the authorization
@@ -78,6 +85,29 @@ paths:
               schema: { $ref: '#/components/schemas/Piece' }
         '400': { $ref: '#/components/responses/BadRequest' }
 
+  /pieces/bulk-update:
+    post:
+      tags: [Pieces]
+      operationId: bulkUpdatePieces
+      summary: Change several pieces at once
+      description: |
+        Adds or removes people, genres, tags and instruments on all given pieces in one
+        transaction. Values already present are not added twice; other fields stay as they are.
+        No version check: a bulk change only adds or removes list entries.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BulkUpdate' }
+      responses:
+        '200':
+          description: Number of changed pieces
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkUpdateResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /pieces/{pieceId}:
     parameters:
       - $ref: '#/components/parameters/PieceId'
@@ -122,6 +152,88 @@ paths:
       operationId: deletePiece
       responses:
         '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /pieces/{pieceId}/metadata-suggestions:
+    parameters:
+      - $ref: '#/components/parameters/PieceId'
+    get:
+      tags: [Metadata]
+      operationId: listMetadataSuggestions
+      summary: Extracted metadata suggestions, best first
+      responses:
+        '200':
+          description: Suggestions ordered by field, then confidence
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/MetadataSuggestion' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /pieces/{pieceId}/metadata-suggestions/{suggestionId}/accept:
+    parameters:
+      - $ref: '#/components/parameters/PieceId'
+      - $ref: '#/components/parameters/SuggestionId'
+    post:
+      tags: [Metadata]
+      operationId: acceptMetadataSuggestion
+      summary: Apply a suggestion to the piece
+      description: |
+        Single-valued fields (title, year, key …) are replaced and other pending suggestions for
+        the same field are rejected; people, genres and tags are added to the existing ones.
+      responses:
+        '200':
+          description: The updated piece
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Piece' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /pieces/{pieceId}/metadata-suggestions/{suggestionId}/reject:
+    parameters:
+      - $ref: '#/components/parameters/PieceId'
+      - $ref: '#/components/parameters/SuggestionId'
+    post:
+      tags: [Metadata]
+      operationId: rejectMetadataSuggestion
+      summary: Dismiss a suggestion
+      responses:
+        '204': { description: Rejected }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /pieces/{pieceId}/extract:
+    parameters:
+      - $ref: '#/components/parameters/PieceId'
+    post:
+      tags: [Metadata]
+      operationId: extractMetadata
+      summary: Run metadata extraction again, e.g. for pieces imported before it existed
+      description: Earlier rejected suggestions stay rejected.
+      responses:
+        '202':
+          description: Extraction queued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Job' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /jobs/{jobId}:
+    parameters:
+      - name: jobId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Jobs]
+      operationId: getJob
+      summary: Status of a background job
+      responses:
+        '200':
+          description: The job
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Job' }
         '404': { $ref: '#/components/responses/NotFound' }
 
   /pieces/{pieceId}/chordsheet:
@@ -391,6 +503,11 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    SuggestionId:
+      name: suggestionId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
 
   responses:
     BadRequest:
@@ -592,7 +709,88 @@ components:
           description: Created piece, or the existing piece for duplicates
           type: string
           format: uuid
+        jobId:
+          description: Metadata extraction started for a created piece (see `GET /jobs/{jobId}`)
+          type: string
+          format: uuid
         message: { type: string }
+
+    BulkUpdate:
+      type: object
+      required: [pieceIds]
+      properties:
+        pieceIds:
+          type: array
+          minItems: 1
+          maxItems: 1000
+          description: Duplicates are ignored
+          items: { type: string, format: uuid }
+        addArtists: { $ref: '#/components/schemas/NameList' }
+        removeArtists: { $ref: '#/components/schemas/NameList' }
+        addComposers: { $ref: '#/components/schemas/NameList' }
+        removeComposers: { $ref: '#/components/schemas/NameList' }
+        addGenres: { $ref: '#/components/schemas/NameList' }
+        removeGenres: { $ref: '#/components/schemas/NameList' }
+        addTags: { $ref: '#/components/schemas/NameList' }
+        removeTags: { $ref: '#/components/schemas/NameList' }
+        addInstruments:
+          type: array
+          items: { $ref: '#/components/schemas/Instrument' }
+        removeInstruments:
+          type: array
+          items: { $ref: '#/components/schemas/Instrument' }
+
+    NameList:
+      type: array
+      maxItems: 50
+      items: { type: string, minLength: 1, maxLength: 200 }
+
+    BulkUpdateResult:
+      type: object
+      required: [updated]
+      properties:
+        updated: { type: integer, format: int32, description: Pieces that actually changed }
+
+    MetadataField:
+      type: string
+      enum: [TITLE, SUBTITLE, ARTIST, COMPOSER, ARRANGER, LYRICIST, YEAR, KEY, TEMPO, TIME_SIGNATURE, GENRE, TAG]
+
+    SuggestionSource:
+      type: string
+      description: Where a suggestion was found
+      enum: [PDF_INFO, FILENAME, TEXT_LAYER, CHORDPRO]
+
+    MetadataSuggestion:
+      type: object
+      required: [id, field, value, source, confidence, status, autoApplied]
+      properties:
+        id: { type: string, format: uuid }
+        field: { $ref: '#/components/schemas/MetadataField' }
+        value: { type: string, description: Value as it would be written into the field }
+        source: { $ref: '#/components/schemas/SuggestionSource' }
+        confidence: { type: number, format: double, minimum: 0, maximum: 1 }
+        status:
+          type: string
+          enum: [PENDING, ACCEPTED, REJECTED]
+        autoApplied:
+          description: Accepted automatically on import because the confidence was high and the field empty
+          type: boolean
+
+    Job:
+      type: object
+      required: [id, type, status, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        type:
+          type: string
+          enum: [EXTRACT_METADATA]
+        status:
+          type: string
+          enum: [QUEUED, RUNNING, DONE, FAILED]
+        pieceId: { type: string, format: uuid }
+        error: { type: string, description: Reason when FAILED }
+        createdAt: { type: string, format: date-time }
+        finishedAt: { type: string, format: date-time }
 
     FacetValue:
       type: object

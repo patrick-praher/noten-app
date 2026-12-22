@@ -90,6 +90,11 @@
             <artifactId>rest-assured</artifactId>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>org.awaitility</groupId>
+            <artifactId>awaitility</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
@@ -123,7 +128,7 @@
                             <apiPackage>io.github.patrickpraher.notenbank.api</apiPackage>
                             <modelPackage>io.github.patrickpraher.notenbank.api.model</modelPackage>
                             <!-- multipart upload and binary downloads are implemented by hand with Quarkus REST types -->
-                            <apisToGenerate>Pieces,Facets,Auth,ChordSheets</apisToGenerate>
+                            <apisToGenerate>Pieces,Facets,Auth,ChordSheets,Metadata,Jobs</apisToGenerate>
                             <generateSupportingFiles>false</generateSupportingFiles>
                             <generateApiTests>false</generateApiTests>
                             <generateModelTests>false</generateModelTests>

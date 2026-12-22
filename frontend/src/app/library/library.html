@@ -1,0 +1,141 @@
+<section class="library" (dragover)="onDragOver($event)" (dragleave)="dragOver.set(false)" (drop)="onDrop($event)"
+         [class.drag-over]="dragOver()">
+
+  <div class="search-row">
+    <mat-form-field appearance="outline" class="search" subscriptSizing="dynamic">
+      <mat-icon matPrefix>search</mat-icon>
+      <mat-label>Suchen (Titel, Künstler, Komponist, Genre…)</mat-label>
+      <input matInput type="search" [ngModel]="query()" (ngModelChange)="onQuery($event)" autocomplete="off" />
+      @if (query()) {
+        <button matSuffix mat-icon-button aria-label="Suche löschen" (click)="onQuery('')"><mat-icon>close</mat-icon></button>
+      }
+    </mat-form-field>
+
+    <input #fileInput type="file" hidden multiple accept="application/pdf,image/png,image/jpeg"
+           (change)="onFilesSelected(fileInput)" />
+    <button mat-flat-button class="upload" (click)="fileInput.click()" [disabled]="uploading()">
+      <mat-icon>upload_file</mat-icon> Importieren
+    </button>
+  </div>
+
+  @let f = facets();
+  <div class="filter-row">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Art</mat-label>
+      <mat-select [value]="filters().type" (valueChange)="setFilter('type', $event)">
+        <mat-option [value]="undefined">Alle</mat-option>
+        @for (t of f?.types ?? []; track t.value) {
+          <mat-option [value]="t.value">{{ label(typeLabels, t.value) }} ({{ t.count }})</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Instrument</mat-label>
+      <mat-select [value]="filters().instrument" (valueChange)="setFilter('instrument', $event)">
+        <mat-option [value]="undefined">Alle</mat-option>
+        @for (t of f?.instruments ?? []; track t.value) {
+          <mat-option [value]="t.value">{{ label(instrumentLabels, t.value) }} ({{ t.count }})</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Künstler</mat-label>
+      <mat-select [value]="filters().artist" (valueChange)="setFilter('artist', $event)">
+        <mat-option [value]="undefined">Alle</mat-option>
+        @for (t of f?.artists ?? []; track t.value) {
+          <mat-option [value]="t.value">{{ t.value }} ({{ t.count }})</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Komponist</mat-label>
+      <mat-select [value]="filters().composer" (valueChange)="setFilter('composer', $event)">
+        <mat-option [value]="undefined">Alle</mat-option>
+        @for (t of f?.composers ?? []; track t.value) {
+          <mat-option [value]="t.value">{{ t.value }} ({{ t.count }})</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Genre</mat-label>
+      <mat-select [value]="filters().genre" (valueChange)="setFilter('genre', $event)">
+        <mat-option [value]="undefined">Alle</mat-option>
+        @for (t of f?.genres ?? []; track t.value) {
+          <mat-option [value]="t.value">{{ t.value }} ({{ t.count }})</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Sortierung</mat-label>
+      <mat-select [value]="sort()" (valueChange)="sort.set($event)">
+        <mat-option [value]="undefined">Automatisch</mat-option>
+        @for (s of sorts; track s) {
+          <mat-option [value]="s">{{ sortLabels[s] }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    @if (activeFilterCount() || query()) {
+      <button mat-button (click)="clearFilters()"><mat-icon>filter_alt_off</mat-icon> Zurücksetzen</button>
+    }
+    <span class="spacer"></span>
+    <mat-button-toggle-group [value]="view()" (change)="view.set($event.value)" aria-label="Ansicht" hideSingleSelectionIndicator>
+      <mat-button-toggle value="grid" aria-label="Kacheln"><mat-icon>grid_view</mat-icon></mat-button-toggle>
+      <mat-button-toggle value="list" aria-label="Liste"><mat-icon>view_list</mat-icon></mat-button-toggle>
+    </mat-button-toggle-group>
+  </div>
+
+  @if (loading() || uploading()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+
+  <p class="count">{{ total() }} {{ total() === 1 ? 'Stück' : 'Stücke' }}</p>
+
+  @if (!loading() && items().length === 0) {
+    <div class="empty">
+      <mat-icon>music_note</mat-icon>
+      @if (activeFilterCount() || query()) {
+        <p>Nichts gefunden.</p>
+      } @else {
+        <p>Noch keine Noten. PDFs oder Bilder hierher ziehen oder <strong>Importieren</strong> tippen.</p>
+      }
+    </div>
+  }
+
+  @if (view() === 'grid') {
+    <div class="grid">
+      @for (p of items(); track p.id) {
+        <a class="card" [routerLink]="['/pieces', p.id]">
+          <div class="thumb">
+            @if (thumb(p); as src) {
+              <img [src]="src" [alt]="p.title" loading="lazy" />
+            } @else {
+              <mat-icon>{{ p.type === 'CHORD_SHEET' ? 'queue_music' : 'description' }}</mat-icon>
+            }
+          </div>
+          <div class="meta">
+            <div class="title">{{ p.title }}</div>
+            <div class="sub">{{ people(p) }}{{ p.year ? ' · ' + p.year : '' }}</div>
+          </div>
+        </a>
+      }
+    </div>
+  } @else {
+    <div class="list">
+      @for (p of items(); track p.id) {
+        <a class="row" [routerLink]="['/pieces', p.id]">
+          <mat-icon>{{ p.type === 'CHORD_SHEET' ? 'queue_music' : 'description' }}</mat-icon>
+          <span class="title">{{ p.title }}</span>
+          <span class="sub">{{ people(p) }}</span>
+          <span class="sub">{{ p.genres?.join(', ') }}</span>
+          <span class="sub year">{{ p.year }}</span>
+          <span class="sub key">{{ p.key }}</span>
+        </a>
+      }
+    </div>
+  }
+
+  @if (hasMore()) {
+    <div class="more"><button mat-stroked-button (click)="loadMore()" [disabled]="loading()">Mehr laden</button></div>
+  }
+</section>

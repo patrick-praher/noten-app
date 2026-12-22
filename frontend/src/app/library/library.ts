@@ -1,0 +1,193 @@
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { FormsModule } from '@angular/forms';
+import { HttpErrorResponse } from '@angular/common/http';
+import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatSelectModule } from '@angular/material/select';
+import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { Subscription } from 'rxjs';
+import {
+  Facets, FacetsService, ImportItem, ImportService, Instrument, ListPiecesRequestParams,
+  PieceSort, PieceSummary, PieceType, PiecesService,
+} from '../api';
+import { thumbnailUrl } from '../shared/urls';
+import { INSTRUMENT_LABELS, SORT_LABELS, TYPE_LABELS } from '../shared/labels';
+
+interface Filters {
+  type?: PieceType;
+  instrument?: Instrument;
+  artist?: string;
+  composer?: string;
+  genre?: string;
+  tag?: string;
+  key?: string;
+}
+
+const PAGE_SIZE = 48;
+
+@Component({
+  selector: 'app-library',
+  imports: [
+    RouterLink, FormsModule, MatButtonModule, MatButtonToggleModule, MatFormFieldModule, MatIconModule,
+    MatInputModule, MatProgressBarModule, MatSelectModule, MatSnackBarModule,
+  ],
+  templateUrl: './library.html',
+  styleUrl: './library.scss',
+})
+export class Library {
+  private readonly piecesApi = inject(PiecesService);
+  private readonly facetsApi = inject(FacetsService);
+  private readonly importApi = inject(ImportService);
+  private readonly snack = inject(MatSnackBar);
+
+  readonly typeLabels = TYPE_LABELS;
+  readonly instrumentLabels = INSTRUMENT_LABELS;
+  readonly sortLabels = SORT_LABELS;
+  readonly sorts = Object.keys(SORT_LABELS) as PieceSort[];
+
+  readonly query = signal('');
+  private readonly debouncedQuery = signal('');
+  readonly filters = signal<Filters>({});
+  readonly sort = signal<PieceSort | undefined>(undefined);
+  readonly view = signal<'grid' | 'list'>(
+    (localStorage.getItem('noten.libraryView') as 'grid' | 'list') ?? 'grid');
+
+  readonly items = signal<PieceSummary[]>([]);
+  readonly total = signal(0);
+  readonly loading = signal(false);
+  readonly uploading = signal(false);
+  readonly dragOver = signal(false);
+  readonly facets = signal<Facets | undefined>(undefined);
+  readonly hasMore = computed(() => this.items().length < this.total());
+  readonly activeFilterCount = computed(() => Object.values(this.filters()).filter((v) => v).length);
+
+  private page = 0;
+  private request?: Subscription;
+  private debounce?: ReturnType<typeof setTimeout>;
+
+  constructor() {
+    // reload from the first page whenever search, filters or sort change
+    effect(() => {
+      const params = this.params();
+      untracked(() => this.load(params, true));
+    });
+    effect(() => localStorage.setItem('noten.libraryView', this.view()));
+    this.loadFacets();
+  }
+
+  private readonly params = computed<ListPiecesRequestParams>(() => ({
+    q: this.debouncedQuery() || undefined,
+    sort: this.sort(),
+    ...this.filters(),
+    size: PAGE_SIZE,
+  }));
+
+  onQuery(value: string): void {
+    this.query.set(value);
+    clearTimeout(this.debounce);
+    this.debounce = setTimeout(() => this.debouncedQuery.set(value.trim()), 250);
+  }
+
+  setFilter<K extends keyof Filters>(key: K, value: Filters[K] | undefined): void {
+    this.filters.update((f) => ({ ...f, [key]: value || undefined }));
+  }
+
+  clearFilters(): void {
+    this.filters.set({});
+    this.query.set('');
+    this.debouncedQuery.set('');
+  }
+
+  loadMore(): void {
+    this.load(this.params(), false);
+  }
+
+  label(labels: Record<string, string>, value: string): string {
+    return labels[value] ?? value;
+  }
+
+  thumb(p: PieceSummary): string | undefined {
+    return p.firstFileId ? thumbnailUrl(p.id, p.firstFileId) : undefined;
+  }
+
+  people(p: PieceSummary): string {
+    return [...(p.artists ?? []), ...(p.composers ?? [])].join(', ');
+  }
+
+  private load(params: ListPiecesRequestParams, reset: boolean): void {
+    this.request?.unsubscribe();
+    if (reset) this.page = 0;
+    this.loading.set(true);
+    this.request = this.piecesApi.listPieces({ ...params, page: this.page }).subscribe({
+      next: (res) => {
+        this.items.update((items) => (reset ? res.items : [...items, ...res.items]));
+        this.total.set(res.totalItems);
+        this.page++;
+        this.loading.set(false);
+      },
+      error: (e: HttpErrorResponse) => {
+        this.loading.set(false);
+        this.error(e);
+      },
+    });
+  }
+
+  private loadFacets(): void {
+    this.facetsApi.getFacets().subscribe((f) => this.facets.set(f));
+  }
+
+  // ---- upload --------------------------------------------------------------
+
+  onFilesSelected(input: HTMLInputElement): void {
+    if (input.files?.length) this.upload(Array.from(input.files));
+    input.value = '';
+  }
+
+  onDrop(event: DragEvent): void {
+    event.preventDefault();
+    this.dragOver.set(false);
+    const files = Array.from(event.dataTransfer?.files ?? []);
+    if (files.length) this.upload(files);
+  }
+
+  onDragOver(event: DragEvent): void {
+    if (event.dataTransfer?.types.includes('Files')) {
+      event.preventDefault();
+      this.dragOver.set(true);
+    }
+  }
+
+  private upload(files: File[]): void {
+    this.uploading.set(true);
+    this.importApi.importFiles({ files }).subscribe({
+      next: (res) => {
+        this.uploading.set(false);
+        this.snack.open(this.summary(res.items), 'OK', { duration: 6000 });
+        this.load(this.params(), true);
+        this.loadFacets();
+      },
+      error: (e: HttpErrorResponse) => {
+        this.uploading.set(false);
+        this.error(e);
+      },
+    });
+  }
+
+  private summary(items: ImportItem[]): string {
+    const count = (s: string) => items.filter((i) => i.status === s).length;
+    const parts = [`${count('CREATED')} importiert`];
+    if (count('DUPLICATE')) parts.push(`${count('DUPLICATE')} bereits vorhanden`);
+    if (count('REJECTED')) parts.push(`${count('REJECTED')} abgelehnt (nur PDF, PNG, JPEG)`);
+    return parts.join(', ');
+  }
+
+  private error(e: HttpErrorResponse): void {
+    const detail = e.error?.detail ?? e.message;
+    this.snack.open(`Fehler: ${detail}`, 'OK', { duration: 8000 });
+  }
+}

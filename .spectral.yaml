@@ -1,0 +1,5 @@
+extends: ["spectral:oas"]
+rules:
+  # operations are documented through summaries / descriptions where useful
+  operation-description: off
+  info-contact: off

@@ -11,7 +11,7 @@ the session in an encrypted cookie. Every user has their own library.
 **Synology SSO Server** (DSM → SSO Server):
 1. *Service* → enable *OIDC*; the server URL (e.g. `https://sso.example.org`) gives the issuer
    `https://sso.example.org/webman/sso`.
-2. *Application* → *Add* → *OIDC*: name `Noten`, redirect URI `<app URL>/api/v1/auth/callback`.
+2. *Application* → *Add* → *OIDC*: name `Notenbank`, redirect URI `<app URL>/api/v1/auth/callback`.
 3. Put issuer, application ID and secret into `.env` (`OIDC_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`).
 
 Serve the app over HTTPS (e.g. DSM *Login Portal → Reverse Proxy* → `http://localhost:8095`):
@@ -24,26 +24,39 @@ confirms the prompt after logging in.
 
 Without login (`AUTH_ENABLED=false`) all data belongs to one local user – only for trusted networks.
 
-## Local / any Docker host with the repository
+## Images
+
+GitHub Actions builds both images on every push to `main` and on version tags `v*`
+(`linux/amd64` and `linux/arm64`) and publishes them to the GitHub Container Registry:
+
+- `ghcr.io/patrick-praher/notenbank-backend`
+- `ghcr.io/patrick-praher/notenbank-frontend`
+
+Tags: `latest` (main), `1.2.0` / `1.2` (release tag `v1.2.0`), `sha-<commit>`.
+Pick one with `NOTENBANK_VERSION` in `.env`.
+
+## Install / update on a server (e.g. Synology NAS with Arcane)
+
+Only `compose.yaml` and `.env` are needed on the server:
+
+```bash
+mkdir -p /volume2/docker/notenbank && cd /volume2/docker/notenbank
+curl -fsSLO https://raw.githubusercontent.com/patrick-praher/notenbank/main/deploy/compose.yaml
+curl -fsSL -o .env https://raw.githubusercontent.com/patrick-praher/notenbank/main/deploy/.env.example
+# edit .env, then:
+sudo docker compose pull && sudo docker compose up -d
+```
+
+Update: `docker compose pull && docker compose up -d` (in Arcane: *Pull* and *Redeploy*).
+`.env` must be readable by whoever runs compose (Arcane runs as its own user, so `chmod 644`).
+
+## Build locally
 
 ```bash
 (cd backend && ./mvnw package -DskipTests)
 (cd frontend && npm ci && npm run build)
 cd deploy && cp .env.example .env   # set POSTGRES_PASSWORD
-docker compose up -d --build
-```
-
-## Remote host without the repository (e.g. Synology NAS)
-
-```bash
-deploy/deploy-remote.sh user@nas /volume2/docker/notenbank
-```
-
-builds locally and copies `compose.yaml` plus the build artifacts (`build/`) to the server,
-keeping `data/` and `.env`. On the server create `.env` once (with `BUILD_ROOT=./build`), then:
-
-```bash
-cd /volume2/docker/notenbank && sudo docker compose up -d --build
+docker compose -f compose.yaml -f compose.build.yaml up -d --build
 ```
 
 Data lives in `data/postgres` and `data/files` – include them in backups

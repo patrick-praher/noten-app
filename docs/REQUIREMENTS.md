@@ -1,4 +1,4 @@
-# Noten App – Technical Requirements
+# Notenbank – Technical Requirements
 
 Status: Draft v0.1 (2026-12-22)
 

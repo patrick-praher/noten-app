@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.*;
 
 @QuarkusTest
@@ -88,10 +89,10 @@ class AuthEnabledTest {
     void loginRedirectsOnlyInsideTheApp() {
         given().redirects().follow(false).queryParam("returnTo", "/pieces/1/play")
                 .when().get("/api/v1/auth/login")
-                .then().statusCode(303).header("Location", endsWith("/pieces/1/play"));
+                .then().statusCode(303).header("Location", matchesPattern("^https?://[^/]+/pieces/1/play$"));
         given().redirects().follow(false).queryParam("returnTo", "//evil.example.org/x")
                 .when().get("/api/v1/auth/login")
-                .then().statusCode(303).header("Location", not(containsString("evil")));
+                .then().statusCode(303).header("Location", matchesPattern("^https?://[^/]+/$"));
     }
 
     @Test
@@ -99,7 +100,7 @@ class AuthEnabledTest {
     void repeatedCallbackWithSessionGoesToStartPage() {
         given().redirects().follow(false).queryParam("code", "used-code").queryParam("state", "old-state")
                 .when().get("/api/v1/auth/callback")
-                .then().statusCode(303).header("Location", endsWith("/"));
+                .then().statusCode(303).header("Location", matchesPattern("^https?://[^/]+/$"));
     }
 
     /** Creates a piece directly in the database for another owner. */

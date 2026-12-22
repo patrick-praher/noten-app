@@ -7,6 +7,8 @@ import io.github.patrickpraher.notenbank.service.ClaimService;
 import io.quarkus.oidc.OidcSession;
 import jakarta.enterprise.inject.Instance;
 import jakarta.ws.rs.RedirectionException;
+import jakarta.ws.rs.core.Context;
+import jakarta.ws.rs.core.UriInfo;
 
 import java.net.URI;
 import java.util.regex.Pattern;
@@ -19,6 +21,9 @@ public class AuthResource implements AuthApi {
     private final io.github.patrickpraher.notenbank.security.CurrentUser user;
     private final ClaimService claims;
     private final Instance<OidcSession> session;
+
+    @Context
+    UriInfo uriInfo;
 
     public AuthResource(io.github.patrickpraher.notenbank.security.CurrentUser user, ClaimService claims,
                         Instance<OidcSession> session) {
@@ -51,7 +56,7 @@ public class AuthResource implements AuthApi {
      */
     @Override
     public void login(String returnTo) {
-        throw new RedirectionException(303, URI.create(safeReturnTo(returnTo)));
+        throw new RedirectionException(303, appUri(safeReturnTo(returnTo)));
     }
 
     /**
@@ -60,7 +65,7 @@ public class AuthResource implements AuthApi {
      */
     @Override
     public void loginCallback(String code, String state) {
-        throw new RedirectionException(303, URI.create("/"));
+        throw new RedirectionException(303, appUri("/"));
     }
 
     @Override
@@ -68,6 +73,14 @@ public class AuthResource implements AuthApi {
         if (user.authEnabled() && session.isResolvable()) {
             session.get().logout().await().indefinitely();
         }
+    }
+
+    /**
+     * Absolute URI of a path of the web app. A relative Location would be resolved against the
+     * API base (/api/v1/) by JAX-RS, so "/" would end up as /api/v1/.
+     */
+    private URI appUri(String path) {
+        return uriInfo.getBaseUri().resolve(path);
     }
 
     static String safeReturnTo(String returnTo) {

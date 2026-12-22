@@ -13,6 +13,7 @@
 
     <input #fileInput type="file" hidden multiple accept="application/pdf,image/png,image/jpeg"
            (change)="onFilesSelected(fileInput)" />
+    <a mat-stroked-button class="paste" routerLink="/chords/new"><mat-icon>queue_music</mat-icon> Akkorde einfügen</a>
     <button mat-flat-button class="upload" (click)="fileInput.click()" [disabled]="uploading()">
       <mat-icon>upload_file</mat-icon> Importieren
     </button>

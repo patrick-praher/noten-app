@@ -1,0 +1,54 @@
+package io.github.patrickpraher.notenbank.web;
+
+import io.github.patrickpraher.notenbank.api.ChordSheetsApi;
+import io.github.patrickpraher.notenbank.api.model.ChordSheet;
+import io.github.patrickpraher.notenbank.api.model.ChordSheetInput;
+import io.github.patrickpraher.notenbank.domain.ChordSheetEntity;
+import io.github.patrickpraher.notenbank.domain.PieceEntity;
+import io.github.patrickpraher.notenbank.service.PieceService;
+import jakarta.transaction.Transactional;
+import jakarta.ws.rs.NotFoundException;
+
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.UUID;
+
+public class ChordSheetsResource implements ChordSheetsApi {
+
+    private final PieceService pieces;
+
+    public ChordSheetsResource(PieceService pieces) {
+        this.pieces = pieces;
+    }
+
+    @Override
+    @Transactional
+    public ChordSheet getChordSheet(UUID pieceId) {
+        PieceEntity piece = pieces.get(pieceId);
+        if (piece.chordSheet == null) {
+            throw new NotFoundException("Piece " + pieceId + " has no chord sheet");
+        }
+        return toApi(piece.chordSheet);
+    }
+
+    @Override
+    @Transactional
+    public ChordSheet saveChordSheet(UUID pieceId, ChordSheetInput input) {
+        PieceEntity piece = pieces.get(pieceId);
+        ChordSheetEntity sheet = piece.chordSheet;
+        if (sheet == null) {
+            sheet = new ChordSheetEntity();
+            sheet.piece = piece;
+            piece.chordSheet = sheet;
+        }
+        sheet.source = input.getSource().replace("\r\n", "\n");
+        sheet.updatedAt = Instant.now();
+        piece.touch(); // lyrics go into the search text
+        sheet.persist();
+        return toApi(sheet);
+    }
+
+    private static ChordSheet toApi(ChordSheetEntity e) {
+        return new ChordSheet().source(e.source).updatedAt(e.updatedAt.atOffset(ZoneOffset.UTC));
+    }
+}

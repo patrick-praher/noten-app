@@ -113,6 +113,7 @@ export class Library {
 
   /** Pieces with a sheet file open in the viewer, others in the editor. */
   open(p: PieceSummary): string[] {
+    if (p.type === PieceType.CHORD_SHEET) return ['/pieces', p.id, 'chords'];
     return p.firstFileId ? ['/pieces', p.id, 'play'] : ['/pieces', p.id];
   }
 

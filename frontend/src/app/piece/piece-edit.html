@@ -5,7 +5,10 @@
       <h1>{{ p.title }}</h1>
       <span class="spacer"></span>
       <button mat-icon-button type="button" (click)="remove()" aria-label="Löschen"><mat-icon>delete</mat-icon></button>
-      @if (p.files.length) {
+      @if (p.type === 'CHORD_SHEET') {
+        <a mat-stroked-button [routerLink]="['/pieces', p.id, 'chords', 'edit']"><mat-icon>edit_note</mat-icon> Text</a>
+        <a mat-stroked-button [routerLink]="['/pieces', p.id, 'chords']"><mat-icon>play_arrow</mat-icon> Spielen</a>
+      } @else if (p.files.length) {
         <a mat-stroked-button [routerLink]="['/pieces', p.id, 'play']"><mat-icon>play_arrow</mat-icon> Spielen</a>
       }
       <button mat-flat-button type="submit" [disabled]="saving() || form.invalid || form.pristine">

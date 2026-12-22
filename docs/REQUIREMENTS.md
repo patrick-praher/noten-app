@@ -226,7 +226,7 @@ Priority: **E** = essential (MVP), **A** = advanced.
 | `GET /pieces/{id}/files/{fileId}` | download (Range + ETag) |
 | `GET /pieces/{id}/files/{fileId}/pages/{n}/thumbnail` | thumbnail |
 | `GET/PUT /pieces/{id}/chordsheet` | ChordPro source |
-| `POST /chordsheets/convert` | plain text → ChordPro |
+| *(client-side)* | plain text → ChordPro conversion runs in the browser (`chords/convert.ts`) for a live preview |
 | `GET /pieces/{id}/metadata-suggestions`, `POST …/{sid}/accept` | extraction results |
 | `GET/PUT /pieces/{id}/settings` | per-user view settings (transpose, capo, crop…) |
 | `GET /facets` | values + counts for filters (artists, genres, years, tags) |

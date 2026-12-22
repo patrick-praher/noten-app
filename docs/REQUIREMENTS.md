@@ -51,7 +51,7 @@ docs/           requirements, ADRs, user docs
 
 - **Java 21+ (LTS)**, **Quarkus 3.x**, Maven.
 - REST with Quarkus REST (RESTEasy Reactive) + Jackson.
-- **Contract first OpenAPI**: `api/openapi.yaml` (OpenAPI 3.1) is hand-maintained;
+- **Contract first OpenAPI**: `api/openapi.yaml` (OpenAPI 3.0.3 – best generator support; move to 3.1 once tooling is ready) is hand-maintained;
   JAX-RS interfaces and DTOs are generated (`openapi-generator` `jaxrs-spec`, `interfaceOnly`,
   or the Quarkiverse `quarkus-openapi-generator` server extension). Swagger UI exposed in dev.
 - Persistence: **PostgreSQL 16+**, Hibernate ORM with Panache, **Flyway** migrations.
@@ -74,7 +74,7 @@ docs/           requirements, ADRs, user docs
 - **Angular (current LTS, ≥ 20)**: standalone components, signals, new control flow,
   Angular Router, `HttpClient`.
 - API client **generated** from `api/openapi.yaml` (`openapi-generator` `typescript-angular`)
-  in CI and during `npm run generate:api` – never hand-written.
+  by `npm run generate:api` before every start/build/test – never hand-written, not committed.
 - UI: Angular Material (touch-friendly, large hit targets ≥ 48dp), custom reading view.
 - PDF rendering: **pdf.js** (`pdfjs-dist`) rendered to canvas, pre-rendering of next/previous pages.
 - Chord sheets: custom ChordPro renderer; chord diagrams rendered as SVG.
@@ -204,7 +204,7 @@ Priority: **E** = essential (MVP), **A** = advanced.
 - **NFR-3 Offline (A)**: pinned pieces and setlists usable without network; edits synced later.
 - **NFR-4 Security**: OIDC auth on every endpoint except health; owner checks on every
   resource; upload size limit (default 100 MB); MIME sniffing, PDFs never executed (no JS in pdf.js).
-- **NFR-5 API**: OpenAPI 3.1 contract is the source of truth, versioned under `/api/v1`,
+- **NFR-5 API**: OpenAPI contract is the source of truth, versioned under `/api/v1`,
   linted in CI; RFC 9457 Problem Details for errors; cursor or page-based pagination; ETags
   for files and optimistic locking (`If-Match`) for updates.
 - **NFR-6 Data safety**: database + file store backup documented; export format is stable JSON.

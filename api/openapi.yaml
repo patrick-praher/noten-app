@@ -1,0 +1,397 @@
+openapi: 3.0.3
+info:
+  title: Noten App API
+  version: 1.0.0
+  description: |
+    API of the Noten App, a self-hosted sheet music and guitar chord sheet reader.
+
+    This file is the single source of truth (contract first). The Quarkus server
+    interfaces/DTOs and the Angular client are generated from it.
+
+    Errors are returned as RFC 9457 Problem Details (`application/problem+json`).
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+servers:
+  - url: /api/v1
+tags:
+  - name: Pieces
+    description: Sheet music and chord sheets with their metadata
+  - name: Import
+    description: Uploading files
+  - name: Files
+    description: Stored files and thumbnails
+  - name: Facets
+    description: Filter values for the library
+
+paths:
+  /pieces:
+    get:
+      tags: [Pieces]
+      operationId: listPieces
+      summary: Search, filter, sort and page through the library
+      parameters:
+        - { name: q, in: query, description: "Full-text search (accent and typo tolerant)", schema: { type: string, maxLength: 200 } }
+        - { name: type, in: query, schema: { $ref: '#/components/schemas/PieceType' } }
+        - { name: instrument, in: query, schema: { $ref: '#/components/schemas/Instrument' } }
+        - { name: artist, in: query, schema: { type: string } }
+        - { name: composer, in: query, schema: { type: string } }
+        - { name: genre, in: query, schema: { type: string } }
+        - { name: tag, in: query, schema: { type: string } }
+        - { name: key, in: query, schema: { type: string } }
+        - { name: yearFrom, in: query, schema: { type: integer, format: int32 } }
+        - { name: yearTo, in: query, schema: { type: integer, format: int32 } }
+        - name: sort
+          in: query
+          schema: { $ref: '#/components/schemas/PieceSort' }
+        - { name: page, in: query, schema: { type: integer, format: int32, minimum: 0, default: 0 } }
+        - { name: size, in: query, schema: { type: integer, format: int32, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        '200':
+          description: One page of pieces
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PiecePage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+    post:
+      tags: [Pieces]
+      operationId: createPiece
+      summary: Create a piece (metadata only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PieceInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Piece' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /pieces/{pieceId}:
+    parameters:
+      - $ref: '#/components/parameters/PieceId'
+    get:
+      tags: [Pieces]
+      operationId: getPiece
+      responses:
+        '200':
+          description: The piece
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Piece' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Pieces]
+      operationId: updatePiece
+      summary: Replace the metadata of a piece
+      description: |
+        Optimistic locking: send the `version` of the piece you edited in `If-Match`
+        (e.g. `If-Match: "3"`). If it no longer matches, the server answers 409.
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PieceInput' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Piece' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [Pieces]
+      operationId: deletePiece
+      responses:
+        '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /pieces/import:
+    post:
+      tags: [Import]
+      operationId: importFiles
+      summary: Upload PDF or image files; every file becomes a piece
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [files]
+              properties:
+                files:
+                  type: array
+                  items: { type: string, format: binary }
+      responses:
+        '200':
+          description: Result per uploaded file
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '413': { $ref: '#/components/responses/BadRequest' }
+        '415': { $ref: '#/components/responses/BadRequest' }
+
+  /pieces/{pieceId}/files/{fileId}:
+    parameters:
+      - $ref: '#/components/parameters/PieceId'
+      - $ref: '#/components/parameters/FileId'
+    get:
+      tags: [Files]
+      operationId: downloadFile
+      summary: Download a stored file (supports ETag / If-None-Match)
+      responses:
+        '200':
+          description: File content
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+            image/png:
+              schema: { type: string, format: binary }
+            image/jpeg:
+              schema: { type: string, format: binary }
+        '304': { description: Not modified }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /pieces/{pieceId}/files/{fileId}/thumbnail:
+    parameters:
+      - $ref: '#/components/parameters/PieceId'
+      - $ref: '#/components/parameters/FileId'
+    get:
+      tags: [Files]
+      operationId: getThumbnail
+      summary: Thumbnail of the first page
+      responses:
+        '200':
+          description: PNG thumbnail
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            image/png:
+              schema: { type: string, format: binary }
+        '304': { description: Not modified }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /facets:
+    get:
+      tags: [Facets]
+      operationId: getFacets
+      summary: Available filter values with number of pieces
+      responses:
+        '200':
+          description: Facets
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Facets' }
+
+components:
+  parameters:
+    PieceId:
+      name: pieceId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    FileId:
+      name: fileId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: Not found
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Conflict:
+      description: Version conflict or duplicate
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+
+  schemas:
+    PieceType:
+      type: string
+      enum: [SHEET, CHORD_SHEET]
+    Instrument:
+      type: string
+      enum: [PIANO, GUITAR, VOICE, BASS, UKULELE, OTHER]
+    PieceSort:
+      type: string
+      description: Defaults to RELEVANCE when `q` is given, otherwise TITLE.
+      enum: [TITLE, ARTIST, COMPOSER, YEAR, CREATED, LAST_PLAYED, RELEVANCE]
+
+    PieceInput:
+      type: object
+      required: [title]
+      properties:
+        type:
+          $ref: '#/components/schemas/PieceType'
+        title: { type: string, minLength: 1, maxLength: 300 }
+        subtitle: { type: string, maxLength: 300 }
+        artists:
+          description: Performing artists / bands
+          type: array
+          items: { type: string, minLength: 1, maxLength: 200 }
+        composers:
+          type: array
+          items: { type: string, minLength: 1, maxLength: 200 }
+        arrangers:
+          type: array
+          items: { type: string, minLength: 1, maxLength: 200 }
+        lyricists:
+          type: array
+          items: { type: string, minLength: 1, maxLength: 200 }
+        year: { type: integer, format: int32, minimum: 1000, maximum: 2999 }
+        genres:
+          type: array
+          items: { type: string, minLength: 1, maxLength: 100 }
+        tags:
+          type: array
+          items: { type: string, minLength: 1, maxLength: 100 }
+        instruments:
+          type: array
+          items: { $ref: '#/components/schemas/Instrument' }
+        key:
+          description: Musical key, e.g. `C`, `F#m`, `Bb`
+          type: string
+          pattern: '^[A-G][#b]?m?$'
+        tempo: { type: integer, format: int32, minimum: 20, maximum: 400, description: BPM }
+        timeSignature: { type: string, pattern: '^\d{1,2}/\d{1,2}$' }
+        difficulty: { type: integer, format: int32, minimum: 1, maximum: 5 }
+        language: { type: string, maxLength: 35, description: BCP 47 language tag }
+        source: { type: string, maxLength: 300, description: "Edition, book or publisher" }
+        notes: { type: string, maxLength: 10000 }
+        rating: { type: integer, format: int32, minimum: 0, maximum: 5 }
+
+    Piece:
+      allOf:
+        - $ref: '#/components/schemas/PieceInput'
+        - type: object
+          required: [id, version, type, files, createdAt, updatedAt]
+          properties:
+            id: { type: string, format: uuid }
+            version: { type: integer, format: int64 }
+            files:
+              type: array
+              items: { $ref: '#/components/schemas/SheetFile' }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+            lastPlayedAt: { type: string, format: date-time }
+
+    PieceSummary:
+      type: object
+      required: [id, title, type]
+      properties:
+        id: { type: string, format: uuid }
+        type: { $ref: '#/components/schemas/PieceType' }
+        title: { type: string }
+        subtitle: { type: string }
+        artists: { type: array, items: { type: string } }
+        composers: { type: array, items: { type: string } }
+        year: { type: integer, format: int32 }
+        genres: { type: array, items: { type: string } }
+        instruments: { type: array, items: { $ref: '#/components/schemas/Instrument' } }
+        key: { type: string }
+        firstFileId:
+          description: First sheet file, used for the thumbnail
+          type: string
+          format: uuid
+
+    PiecePage:
+      type: object
+      required: [items, page, size, totalItems]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PieceSummary' }
+        page: { type: integer, format: int32 }
+        size: { type: integer, format: int32 }
+        totalItems: { type: integer, format: int64 }
+
+    SheetFile:
+      type: object
+      required: [id, filename, mimeType, size, sha256]
+      properties:
+        id: { type: string, format: uuid }
+        filename: { type: string }
+        mimeType: { type: string }
+        size: { type: integer, format: int64 }
+        sha256: { type: string }
+        pageCount: { type: integer, format: int32 }
+
+    ImportResult:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ImportItem' }
+
+    ImportItem:
+      type: object
+      required: [filename, status]
+      properties:
+        filename: { type: string }
+        status:
+          type: string
+          enum: [CREATED, DUPLICATE, REJECTED]
+        pieceId:
+          description: Created piece, or the existing piece for duplicates
+          type: string
+          format: uuid
+        message: { type: string }
+
+    FacetValue:
+      type: object
+      required: [value, count]
+      properties:
+        value: { type: string }
+        count: { type: integer, format: int64 }
+
+    Facets:
+      type: object
+      required: [types, instruments, artists, composers, genres, tags, keys, years]
+      properties:
+        types: { type: array, items: { $ref: '#/components/schemas/FacetValue' } }
+        instruments: { type: array, items: { $ref: '#/components/schemas/FacetValue' } }
+        artists: { type: array, items: { $ref: '#/components/schemas/FacetValue' } }
+        composers: { type: array, items: { $ref: '#/components/schemas/FacetValue' } }
+        genres: { type: array, items: { $ref: '#/components/schemas/FacetValue' } }
+        tags: { type: array, items: { $ref: '#/components/schemas/FacetValue' } }
+        keys: { type: array, items: { $ref: '#/components/schemas/FacetValue' } }
+        years: { type: array, items: { $ref: '#/components/schemas/FacetValue' } }
+
+    Problem:
+      description: RFC 9457 Problem Details
+      type: object
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer, format: int32 }
+        detail: { type: string }
+        instance: { type: string }
+        violations:
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              message: { type: string }

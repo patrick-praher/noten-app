@@ -12,7 +12,7 @@ Self-hosted sheet music and guitar chord/tab reader, optimised for Android table
 
 | Part | Technology |
 |---|---|
-| API | OpenAPI 3.1, contract first (`api/openapi.yaml`) |
+| API | OpenAPI 3.0, contract first (`api/openapi.yaml`) |
 | Backend | Java 21+, Quarkus, PostgreSQL, Flyway, PDFBox |
 | Frontend | Angular (PWA), pdf.js, generated API client |
 | Auth | OIDC (Keycloak) |
@@ -24,7 +24,12 @@ Self-hosted sheet music and guitar chord/tab reader, optimised for Android table
 - Roadmap: [issues labelled `essential`](../../issues?q=label%3Aessential) (MVP) and
   [`advanced`](../../issues?q=label%3Aadvanced)
 
-## Repository layout (planned)
+## Quick start
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). In short: `cd backend && ./mvnw quarkus:dev` and
+`cd frontend && npm install && npm start`, then open http://localhost:4200.
+
+## Repository layout
 
 ```
 api/        OpenAPI contract

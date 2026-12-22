@@ -1,0 +1,16 @@
+# Override: build the app images from a local checkout instead of pulling them.
+# Build the artifacts first:
+#   (cd backend && ./mvnw package -DskipTests) && (cd frontend && npm ci && npm run build)
+#   docker compose -f compose.yaml -f compose.build.yaml up -d --build
+services:
+  backend:
+    image: notenbank-backend:local
+    build:
+      context: ../backend
+      dockerfile: src/main/docker/Dockerfile.jvm
+    pull_policy: build
+  frontend:
+    image: notenbank-frontend:local
+    build:
+      context: ../frontend
+    pull_policy: build

@@ -1,6 +1,8 @@
 # Notenbank – production stack (PostgreSQL, Quarkus backend, nginx serving the Angular app).
 #
-# Build artifacts first (see deploy/README.md), then:  docker compose up -d --build
+# Images are built by GitHub Actions and published to ghcr.io (see deploy/README.md):
+#   docker compose pull && docker compose up -d
+# To build from a local checkout instead: docker compose -f compose.yaml -f compose.build.yaml up -d --build
 # Settings come from .env next to this file (see .env.example).
 
 name: notenbank
@@ -22,11 +24,7 @@ services:
       retries: 10
 
   backend:
-    build:
-      context: ${BUILD_ROOT:-..}/backend
-      dockerfile: src/main/docker/Dockerfile.jvm
-    # built from the artifacts next to this file – never pulled from a registry
-    pull_policy: build
+    image: ghcr.io/patrick-praher/notenbank-backend:${NOTENBANK_VERSION:-latest}
     restart: unless-stopped
     depends_on:
       db:
@@ -49,9 +47,7 @@ services:
       - ${DATA_DIR:-./data}/files:/data/files
 
   frontend:
-    build:
-      context: ${BUILD_ROOT:-..}/frontend
-    pull_policy: build
+    image: ghcr.io/patrick-praher/notenbank-frontend:${NOTENBANK_VERSION:-latest}
     restart: unless-stopped
     depends_on:
       - backend

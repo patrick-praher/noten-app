@@ -23,6 +23,12 @@ tags:
     description: Stored files and thumbnails
   - name: Facets
     description: Filter values for the library
+  - name: Auth
+    description: |
+      Login via OpenID Connect (e.g. Synology SSO Server). The backend runs the authorization
+      code flow and keeps the session in an encrypted cookie; the browser never sees tokens.
+      API calls without a session answer 499 when they carry `X-Requested-With: JavaScript`
+      (the client then navigates to `/auth/login`), otherwise they redirect to the provider.
 
 paths:
   /pieces:
@@ -195,6 +201,56 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Facets' }
+
+  /me:
+    get:
+      tags: [Auth]
+      operationId: getCurrentUser
+      summary: The logged-in user
+      responses:
+        '200':
+          description: Current user
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CurrentUser' }
+
+  /me/claim-local-data:
+    post:
+      tags: [Auth]
+      operationId: claimLocalData
+      summary: Take over pieces created before login was enabled
+      description: Moves all pieces of the pre-login single user to the current user.
+      responses:
+        '200':
+          description: Number of pieces taken over
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClaimResult' }
+
+  /auth/login:
+    get:
+      tags: [Auth]
+      operationId: login
+      summary: Start the login (browser navigation, not XHR)
+      description: |
+        Redirects to the identity provider if there is no session; afterwards (or right away
+        with a session) redirects to `returnTo`.
+      parameters:
+        - name: returnTo
+          in: query
+          description: Path inside the app to return to, e.g. `/pieces/…/play`
+          schema: { type: string, maxLength: 2000 }
+      responses:
+        '303': { description: Redirect to `returnTo` }
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      summary: End the session of this app
+      description: The session at the identity provider stays active (Synology offers no logout endpoint).
+      responses:
+        '204': { description: Logged out }
 
 components:
   parameters:
@@ -378,6 +434,29 @@ components:
         tags: { type: array, items: { $ref: '#/components/schemas/FacetValue' } }
         keys: { type: array, items: { $ref: '#/components/schemas/FacetValue' } }
         years: { type: array, items: { $ref: '#/components/schemas/FacetValue' } }
+
+    CurrentUser:
+      type: object
+      required: [id, name, authEnabled, unclaimedPieces]
+      properties:
+        id:
+          description: Stable user id (OIDC subject), owner of the user's pieces
+          type: string
+        name: { type: string }
+        email: { type: string }
+        authEnabled:
+          description: false when the server runs without login (development)
+          type: boolean
+        unclaimedPieces:
+          description: Pieces from before login was enabled that nobody has taken over yet
+          type: integer
+          format: int64
+
+    ClaimResult:
+      type: object
+      required: [claimed]
+      properties:
+        claimed: { type: integer, format: int64 }
 
     Problem:
       description: RFC 9457 Problem Details

@@ -38,6 +38,11 @@ services:
       QUARKUS_DATASOURCE_USERNAME: noten
       QUARKUS_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
       NOTEN_STORAGE_PATH: /data/files
+      # login via OpenID Connect (Synology SSO Server or any other provider)
+      NOTEN_AUTH_ENABLED: ${AUTH_ENABLED:-true}
+      QUARKUS_OIDC_AUTH_SERVER_URL: ${OIDC_URL:-}
+      QUARKUS_OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      QUARKUS_OIDC_CREDENTIALS_SECRET: ${OIDC_CLIENT_SECRET:-}
       JAVA_MAX_MEM_RATIO: "50"
       TZ: ${TZ:-Europe/Vienna}
     volumes:

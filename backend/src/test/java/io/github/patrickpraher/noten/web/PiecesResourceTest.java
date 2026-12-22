@@ -84,6 +84,14 @@ class PiecesResourceTest {
     }
 
     @Test
+    void withoutLoginEverythingBelongsToTheLocalUser() {
+        given().when().get("/api/v1/me").then().statusCode(200)
+                .body("id", is("local"))
+                .body("authEnabled", is(false))
+                .body("unclaimedPieces", is(0));
+    }
+
+    @Test
     void contractIsServed() {
         given().when().get("/q/openapi")
                 .then().statusCode(200)

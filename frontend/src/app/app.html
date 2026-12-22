@@ -1,5 +1,17 @@
 <mat-toolbar class="toolbar">
   <a routerLink="/" class="brand"><mat-icon>library_music</mat-icon> Noten</a>
+  <span class="spacer"></span>
+  @if (auth.user(); as user) {
+    @if (user.authEnabled) {
+      <button mat-button [matMenuTriggerFor]="userMenu" class="user">
+        <mat-icon>account_circle</mat-icon> {{ user.name }}
+      </button>
+      <mat-menu #userMenu="matMenu">
+        @if (user.email) { <div class="menu-info">{{ user.email }}</div> }
+        <button mat-menu-item (click)="logout()"><mat-icon>logout</mat-icon> Abmelden</button>
+      </mat-menu>
+    }
+  }
 </mat-toolbar>
 <main>
   <router-outlet />

@@ -26,6 +26,21 @@ cd frontend && npm install && npm start
 To try it on an Android tablet in the same network: `npm start -- --host 0.0.0.0`
 and open `http://<your-computer-ip>:4200` in Chrome.
 
+## Login during development
+
+Dev and test mode run **without login** (`noten.auth.enabled=false`); all data belongs to the user `local`.
+To try the real OIDC flow locally, register `http://localhost:4200/api/v1/auth/callback` at your
+provider and start the backend with
+
+```bash
+./mvnw quarkus:dev -Dnoten.auth.enabled=true \
+  -Dquarkus.oidc.auth-server-url=https://sso.example.org/webman/sso \
+  -Dquarkus.oidc.client-id=… -Dquarkus.oidc.credentials.secret=… \
+  -Dquarkus.http.host-validation.require-localhost=false
+```
+
+Tests with login use `@TestProfile(AuthEnabledProfile.class)` and `@TestSecurity`.
+
 ## Contract first
 
 `api/openapi.yaml` is the single source of truth for the REST API.

@@ -21,6 +21,8 @@ tags:
     description: Uploading files
   - name: Files
     description: Stored files and thumbnails
+  - name: ChordSheets
+    description: ChordPro text of chord sheets (rendered and transposed in the browser)
   - name: Facets
     description: Filter values for the library
   - name: Auth
@@ -120,6 +122,41 @@ paths:
       operationId: deletePiece
       responses:
         '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /pieces/{pieceId}/chordsheet:
+    parameters:
+      - $ref: '#/components/parameters/PieceId'
+    get:
+      tags: [ChordSheets]
+      operationId: getChordSheet
+      summary: ChordPro text of a chord sheet
+      responses:
+        '200':
+          description: The chord sheet
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChordSheet' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [ChordSheets]
+      operationId: saveChordSheet
+      summary: Create or replace the ChordPro text of a piece
+      description: |
+        Plain "chords over lyrics" text is converted to ChordPro by the client before saving. The
+        lyrics become part of the full-text search.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChordSheetInput' }
+      responses:
+        '200':
+          description: The saved chord sheet
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChordSheet' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
 
   /pieces/import:
@@ -473,6 +510,23 @@ components:
           type: integer
           format: int32
           minimum: 1
+
+    ChordSheetInput:
+      type: object
+      required: [source]
+      properties:
+        source:
+          description: Song in ChordPro format
+          type: string
+          minLength: 1
+          maxLength: 200000
+
+    ChordSheet:
+      type: object
+      required: [source, updatedAt]
+      properties:
+        source: { type: string }
+        updatedAt: { type: string, format: date-time }
 
     SplitPart:
       type: object

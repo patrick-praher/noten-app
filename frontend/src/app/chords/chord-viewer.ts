@@ -1,0 +1,167 @@
+import { Component, DestroyRef, ElementRef, computed, effect, inject, input, signal, viewChild } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { HttpErrorResponse } from '@angular/common/http';
+import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { forkJoin } from 'rxjs';
+import { ChordSheetsService, Piece, PiecesService } from '../api';
+import { actionForKey } from '../viewer/navigation';
+import { ViewerSettings } from '../viewer/viewer-settings';
+import { Accidentals, suggestCapo } from './chord';
+import { ChordSettings, DEFAULT_PIECE_SETTINGS, PieceChordSettings } from './chord-settings';
+import { parseChordPro, Song } from './chordpro';
+import { playback } from './playback';
+import { SongView } from './song-view';
+
+const FONT_SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.35, 1.5, 1.7, 1.9, 2.2];
+const COLUMN_GAP = 48;
+
+/** Shows a chord sheet with transposition, capo, font size and columns; the pedal scrolls by screen. */
+@Component({
+  selector: 'app-chord-viewer',
+  imports: [
+    RouterLink, MatButtonModule, MatButtonToggleModule, MatIconModule, MatMenuModule, MatProgressBarModule,
+    MatSnackBarModule, MatTooltipModule, SongView,
+  ],
+  templateUrl: './chord-viewer.html',
+  styleUrl: './chord-viewer.scss',
+  host: {
+    '(document:keydown)': 'onKey($event)',
+    '(document:visibilitychange)': 'onVisibilityChange()',
+  },
+})
+export class ChordViewer {
+  private readonly piecesApi = inject(PiecesService);
+  private readonly sheetsApi = inject(ChordSheetsService);
+  private readonly router = inject(Router);
+  private readonly snack = inject(MatSnackBar);
+  private readonly settings = inject(ChordSettings);
+  private readonly viewerSettings = inject(ViewerSettings);
+
+  /** Route parameter */
+  readonly id = input.required<string>();
+
+  readonly piece = signal<Piece | undefined>(undefined);
+  readonly source = signal<Song | undefined>(undefined);
+  readonly local = signal<PieceChordSettings>(DEFAULT_PIECE_SETTINGS);
+  readonly view = this.settings.view;
+  readonly capos = Array.from({ length: 10 }, (_, i) => i);
+
+  readonly playback = computed(() => {
+    const song = this.source();
+    if (!song) return undefined;
+    const s = this.local();
+    return playback(song, this.piece()?.key, s.transpose, s.capo, s.accidentals);
+  });
+  readonly suggestedCapo = computed(() => {
+    const p = this.playback();
+    return p ? suggestCapo(p.soundingChords) : null;
+  });
+  readonly changed = computed(() => {
+    const s = this.local();
+    return s.transpose !== 0 || s.capo !== null || s.accidentals !== 'auto';
+  });
+
+  private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
+  private wakeLock?: WakeLockSentinel;
+
+  constructor() {
+    effect(() => this.load(this.id()));
+    effect(() => {
+      const id = this.piece()?.id;
+      if (id) this.settings.saveForPiece(id, this.local());
+    });
+    void this.requestWakeLock();
+    inject(DestroyRef).onDestroy(() => void this.wakeLock?.release().catch(() => undefined));
+  }
+
+  private load(id: string): void {
+    this.local.set(this.settings.forPiece(id));
+    forkJoin([this.piecesApi.getPiece({ pieceId: id }), this.sheetsApi.getChordSheet({ pieceId: id })]).subscribe({
+      next: ([piece, sheet]) => {
+        this.piece.set(piece);
+        this.source.set(parseChordPro(sheet.source));
+      },
+      error: (e: HttpErrorResponse) => {
+        if (e.status === 404) {
+          // a piece of type chord sheet without text yet: go and write it
+          void this.router.navigate(['/pieces', id, 'chords', 'edit']);
+        } else {
+          this.snack.open('Das Lied konnte nicht geladen werden', 'OK', { duration: 5000 });
+        }
+      },
+    });
+  }
+
+  transpose(delta: number): void {
+    this.local.update((s) => ({ ...s, transpose: ((s.transpose + delta + 17) % 12) - 5 }));
+  }
+
+  setCapo(capo: number): void {
+    this.local.update((s) => ({ ...s, capo }));
+  }
+
+  setAccidentals(accidentals: Accidentals): void {
+    this.local.update((s) => ({ ...s, accidentals }));
+  }
+
+  reset(): void {
+    this.local.set(DEFAULT_PIECE_SETTINGS);
+  }
+
+  fontSize(delta: number): void {
+    this.view.update((v) => {
+      const i = FONT_SIZES.findIndex((f) => f >= v.fontSize - 0.001);
+      const next = FONT_SIZES[Math.max(0, Math.min(FONT_SIZES.length - 1, (i < 0 ? 4 : i) + delta))];
+      return { ...v, fontSize: next };
+    });
+  }
+
+  setColumns(columns: 1 | 2): void {
+    this.view.update((v) => ({ ...v, columns }));
+  }
+
+  /** One screen forward or back: down in one column, to the next two columns in two. */
+  scroll(direction: 1 | -1): void {
+    const el = this.scroller()?.nativeElement;
+    if (!el) return;
+    if (this.view().columns === 2) {
+      el.scrollBy({ left: direction * (el.clientWidth + COLUMN_GAP), behavior: 'smooth' });
+    } else {
+      el.scrollBy({ top: direction * el.clientHeight * 0.85, behavior: 'smooth' });
+    }
+  }
+
+  onKey(event: KeyboardEvent): void {
+    const target = event.target;
+    if (target instanceof Element && target.closest('input, textarea, [contenteditable], .mat-mdc-menu-panel')) return;
+    const action = actionForKey(event.key, this.viewerSettings.keys());
+    if (!action) return;
+    event.preventDefault();
+    if (event.repeat) return;
+    this.scroll(action === 'next' ? 1 : -1);
+  }
+
+  signed(n: number): string {
+    return n > 0 ? `+${n}` : String(n);
+  }
+
+  onVisibilityChange(): void {
+    if (document.visibilityState === 'visible') void this.requestWakeLock();
+  }
+
+  private async requestWakeLock(): Promise<void> {
+    try {
+      if ('wakeLock' in navigator && document.visibilityState === 'visible') {
+        this.wakeLock = await navigator.wakeLock.request('screen');
+      }
+    } catch {
+      // not supported or denied – the song is still shown
+    }
+  }
+}

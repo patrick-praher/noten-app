@@ -94,6 +94,9 @@ public class PieceEntity extends PanacheEntityBase {
     @OrderBy("position")
     public List<SheetFileEntity> files = new ArrayList<>();
 
+    @OneToOne(mappedBy = "piece", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    public ChordSheetEntity chordSheet;
+
     @Column(name = "created_at", nullable = false)
     public Instant createdAt;
 
@@ -147,7 +150,8 @@ public class PieceEntity extends PanacheEntityBase {
                         Stream.of(title, subtitle, source),
                         credits.stream().map(c -> c.person.name),
                         genres.stream(), tags.stream(),
-                        Stream.of(year == null ? null : year.toString(), notes))
+                        Stream.of(year == null ? null : year.toString(), notes),
+                        Stream.of(chordSheet == null ? null : ChordSheetEntity.lyrics(chordSheet.source)))
                 .flatMap(s -> s)
                 .filter(s -> s != null && !s.isBlank())
                 .map(s -> s.toLowerCase(Locale.ROOT))

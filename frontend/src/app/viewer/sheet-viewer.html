@@ -85,6 +85,12 @@
               i18n-aria-label aria-label="Automatisch scrollen" i18n-title title="Automatisch scrollen">
         <mat-icon>keyboard_double_arrow_down</mat-icon>
       </button>
+      @if (media().length) {
+        <button mat-icon-button (click)="togglePlayAlong()" [attr.aria-pressed]="playAlongOpen()"
+                i18n-aria-label aria-label="Mitspielen" i18n-title title="Mitspielen">
+          <mat-icon>headphones</mat-icon>
+        </button>
+      }
       <button mat-icon-button (click)="toggleMetronome()" [class.on]="metronome.running()" [attr.aria-pressed]="metronomeOpen()"
               i18n-aria-label aria-label="Metronom" i18n-title title="Metronom">
         <mat-icon>av_timer</mat-icon>
@@ -115,6 +121,11 @@
   @if (autoScroll.state() !== 'off') {
     <app-auto-scroll-bar [class.raised]="menuVisible() && pageCount() > 1" (durationChange)="saveScrollDuration($event)"
                          (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()" />
+  }
+
+  @if (playAlongOpen() && piece(); as p) {
+    <app-play-along [pieceId]="p.id" [media]="media()" (closed)="togglePlayAlong()"
+                    (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()" />
   }
 
   @if (metronomeOpen()) {

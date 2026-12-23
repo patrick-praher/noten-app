@@ -106,7 +106,11 @@
     }
     <button mat-icon-button (click)="startAutoScroll()" [class.on]="autoScroll.state() !== 'off'"
             i18n-aria-label aria-label="Automatisch scrollen" i18n-matTooltip matTooltip="Automatisch scrollen"><mat-icon>keyboard_double_arrow_down</mat-icon></button>
-    <button mat-icon-button (click)="metronomeOpen.set(!metronomeOpen())" [class.on]="metronome.running()" [attr.aria-pressed]="metronomeOpen()"
+    @if (media().length) {
+      <button mat-icon-button (click)="playAlongOpen.set(!playAlongOpen()); metronomeOpen.set(false)" [attr.aria-pressed]="playAlongOpen()"
+              i18n-aria-label aria-label="Mitspielen" i18n-matTooltip matTooltip="Mitspielen"><mat-icon>headphones</mat-icon></button>
+    }
+    <button mat-icon-button (click)="metronomeOpen.set(!metronomeOpen()); playAlongOpen.set(false)" [class.on]="metronome.running()" [attr.aria-pressed]="metronomeOpen()"
             i18n-aria-label aria-label="Metronom" i18n-matTooltip matTooltip="Metronom"><mat-icon>av_timer</mat-icon></button>
     <app-add-to-setlist [pieceIds]="[id()]" [iconOnly]="true" />
     <a mat-icon-button [routerLink]="['/pieces', id(), 'chords', 'edit']" i18n-aria-label aria-label="Text bearbeiten"><mat-icon>edit</mat-icon></a>
@@ -137,6 +141,9 @@
   </div>
   @if (autoScroll.state() !== 'off') {
     <app-auto-scroll-bar (durationChange)="saveScrollDuration($event)" />
+  }
+  @if (playAlongOpen() && piece(); as p) {
+    <app-play-along [pieceId]="p.id" [media]="media()" (closed)="playAlongOpen.set(false)" />
   }
   @if (metronomeOpen()) {
     <app-metronome-panel [piece]="piece()" (pieceChange)="piece.set($event)" (closed)="metronomeOpen.set(false)" />

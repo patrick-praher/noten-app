@@ -5,6 +5,7 @@ import io.github.patrickpraher.notenbank.api.model.Annotations;
 import io.github.patrickpraher.notenbank.api.model.CollectionInput;
 import io.github.patrickpraher.notenbank.api.model.ExportedChordSheet;
 import io.github.patrickpraher.notenbank.api.model.ExportedFile;
+import io.github.patrickpraher.notenbank.api.model.ExportedMedia;
 import io.github.patrickpraher.notenbank.api.model.ExportedPiece;
 import io.github.patrickpraher.notenbank.api.model.ExportedSetlist;
 import io.github.patrickpraher.notenbank.api.model.ExportedSetlistEntriesInner;
@@ -18,6 +19,7 @@ import io.github.patrickpraher.notenbank.api.model.Tuning;
 import io.github.patrickpraher.notenbank.domain.ChordSheetEntity;
 import io.github.patrickpraher.notenbank.domain.CollectionEntity;
 import io.github.patrickpraher.notenbank.domain.PieceEntity;
+import io.github.patrickpraher.notenbank.domain.PieceMediaEntity;
 import io.github.patrickpraher.notenbank.domain.PieceSettingsEntity;
 import io.github.patrickpraher.notenbank.domain.SetlistEntity;
 import io.github.patrickpraher.notenbank.domain.SheetFileEntity;
@@ -80,12 +82,14 @@ public class LibraryService {
     private final AnnotationService annotations;
     private final SetlistService setlists;
     private final CollectionService collections;
+    private final MediaService media;
     private final Validator validator;
     private final ObjectMapper json;
 
     public LibraryService(CurrentUser user, FileStore store, ThumbnailService thumbnails, SettingsService settings,
                           AnnotationService annotations, SetlistService setlists, CollectionService collections,
-                          Validator validator, ObjectMapper json) {
+                          MediaService media, Validator validator, ObjectMapper json) {
+        this.media = media;
         this.user = user;
         this.store = store;
         this.thumbnails = thumbnails;
@@ -134,6 +138,15 @@ public class LibraryService {
             if (!a.getLayers().isEmpty() || !a.getPages().isEmpty()) {
                 a.getPages().forEach(page -> page.setUpdatedAt(null));
                 e.setAnnotations(a);
+            }
+            List<PieceMediaEntity> media = PieceMediaEntity.forPiece(p.id);
+            if (!media.isEmpty()) {
+                e.setMedia(new ArrayList<>(media.stream().map(m -> {
+                    if (m.sha256 != null) files.putIfAbsent(m.sha256, m.storageKey);
+                    return new ExportedMedia().kind(ExportedMedia.KindEnum.fromValue(m.kind.name())).title(m.title)
+                            .sha256(m.sha256).mimeType(m.mimeType == null ? null : ExportedMedia.MimeTypeEnum.fromValue(m.mimeType))
+                            .videoId(m.videoId).start(m.start);
+                }).toList()));
             }
             pieces.add(e);
         }
@@ -270,6 +283,13 @@ public class LibraryService {
             if (!a.getLayers().isEmpty()) annotations.saveLayers(piece.id, a.getLayers());
             for (AnnotationPage page : a.getPages()) annotations.savePage(piece.id, page.getPage(), page);
         }
+        for (ExportedMedia m : p.getMedia()) {
+            try {
+                media.restore(piece.id, mediaOf(zip, m));
+            } catch (IOException | RuntimeException e) {
+                result.getWarnings().add("\"" + p.getTitle() + "\" – " + m.getTitle() + ": " + e.getMessage());
+            }
+        }
         result.setPieces(result.getPieces() + 1);
     }
 
@@ -328,6 +348,37 @@ public class LibraryService {
             e.firstPage = f.getFirstPage();
             e.lastPage = f.getLastPage();
             e.createdAt = Instant.now();
+            return e;
+        } finally {
+            Files.deleteIfExists(tmp);
+        }
+    }
+
+    private PieceMediaEntity mediaOf(ZipFile zip, ExportedMedia m) throws IOException {
+        PieceMediaEntity e = new PieceMediaEntity();
+        e.kind = PieceMediaEntity.Kind.valueOf(m.getKind().toString());
+        e.title = m.getTitle();
+        if (e.kind == PieceMediaEntity.Kind.YOUTUBE) {
+            if (m.getVideoId() == null) throw new IOException("video id is missing");
+            e.videoId = m.getVideoId();
+            e.start = m.getStart();
+            return e;
+        }
+        if (m.getSha256() == null) throw new IOException("sha256 is missing");
+        ZipEntry entry = zip.getEntry("files/" + m.getSha256());
+        if (entry == null) throw new IOException("files/" + m.getSha256() + " is missing in the ZIP");
+        Path tmp = Files.createTempFile("notenbank-import-", ".bin");
+        try {
+            try (InputStream in = zip.getInputStream(entry)) {
+                Files.copy(in, tmp, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+            if (!ImportService.sha256(tmp).equals(m.getSha256())) throw new IOException("damaged (hash does not match)");
+            AudioType type = AudioType.detect(tmp).orElseThrow(() -> new IOException("not an audio file"));
+            e.sha256 = m.getSha256();
+            e.storageKey = FileStore.mediaKey(e.sha256);
+            e.mimeType = type.mimeType;
+            e.size = Files.size(tmp);
+            if (!store.exists(e.storageKey)) store.put(e.storageKey, tmp);
             return e;
         } finally {
             Files.deleteIfExists(tmp);

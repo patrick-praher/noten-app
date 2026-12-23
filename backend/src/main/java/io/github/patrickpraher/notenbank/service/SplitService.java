@@ -5,6 +5,7 @@ import io.github.patrickpraher.notenbank.api.model.SplitPart;
 import io.github.patrickpraher.notenbank.api.model.SplitRequest;
 import io.github.patrickpraher.notenbank.domain.CreditRole;
 import io.github.patrickpraher.notenbank.domain.PieceEntity;
+import io.github.patrickpraher.notenbank.domain.PieceMediaEntity;
 import io.github.patrickpraher.notenbank.domain.SheetFileEntity;
 import io.github.patrickpraher.notenbank.security.CurrentUser;
 import io.github.patrickpraher.notenbank.storage.FileStore;
@@ -151,7 +152,8 @@ public class SplitService {
         }
 
         if (!Boolean.TRUE.equals(request.getKeepOriginal())) {
-            // the content stays: the new pieces reference the same file
+            // the content stays: the new pieces reference the same file; recordings go to the first part
+            PieceMediaEntity.update("pieceId = ?1 where pieceId = ?2", created.get(0).id, source.id);
             source.delete();
         }
         return created.stream().map(PieceMapper::toSummary).toList();

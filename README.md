@@ -15,6 +15,8 @@ Self-hosted sheet music and guitar chord/tab reader, optimised for Android table
   in full screen and starts without network; German and English.
 - **Annotations** on the sheets: pen with pressure, highlighter, eraser, text and stamps
   (dynamics, fingerings, bowings) in layers that can be hidden; undo/redo; saved per page.
+- **Play along** with recordings (MP3, M4A, OGG, WAV) or YouTube videos attached to a piece:
+  50–125 % speed at the same pitch, A–B loop; YouTube only loads after a tap (youtube-nocookie.com).
 - **Tuner** with the tablet microphone: note, cents needle, string of the song's tuning, adjustable A4.
 - **Offline**: switch on *Offline verfügbar* for a piece or a whole setlist before the gig. Its
   sheets, chord texts and settings are kept on the device, so it plays without internet. Page

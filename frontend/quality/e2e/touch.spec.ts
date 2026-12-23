@@ -83,6 +83,17 @@ test.describe('touch targets', () => {
     expect(await smallTargets(page)).toEqual([]);
   });
 
+  test('band mode dialog and remote page', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Band-Modus' }).click();
+    await expect(page.getByRole('button', { name: 'Session leiten' })).toBeVisible();
+    expect(await smallTargets(page)).toEqual([]);
+    await page.keyboard.press('Escape');
+    await page.goto('/band/ABC234');
+    await expect(page.getByRole('button', { name: 'Noten mitlesen' })).toBeVisible();
+    expect(await smallTargets(page)).toEqual([]);
+  });
+
   test('offline toggle on a piece', async ({ page }) => {
     await page.goto('/pieces/00000000-0000-4000-8000-000000000001');
     const toggle = page.getByRole('switch', { name: 'Offline verfügbar' });

@@ -1,4 +1,5 @@
-import { Component, inject, Injector, signal } from '@angular/core';
+import { Component, computed, inject, Injector, signal } from '@angular/core';
+import { Band } from './shared/band';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -55,6 +56,14 @@ export class App {
   }
 
   /** loaded when first used: keeps the pitch detection out of the start bundle */
+  readonly band = inject(Band);
+  readonly bandLabel = computed(() => (this.band.active() ? $localize`Band-Modus: ${this.band.code()}:code:` : $localize`Band-Modus`));
+
+  async openBand(): Promise<void> {
+    const { BandDialog } = await import('./band/band-dialog');
+    this.dialog.open(BandDialog, { autoFocus: false, width: 'min(420px, 95vw)' });
+  }
+
   async openTuner(): Promise<void> {
     const { TunerDialog } = await import('./shared/tuner');
     this.dialog.open(TunerDialog, { autoFocus: false });

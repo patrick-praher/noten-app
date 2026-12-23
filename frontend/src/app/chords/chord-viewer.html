@@ -131,7 +131,7 @@
                      (strumChange)="setStrum($event)" />
   }
   <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -- tapping is a shortcut, the pause button and the pedal do the same -->
-  <div #scroller class="scroller" [class.two]="view().columns === 2" [style.font-size.rem]="view().fontSize" (click)="onSongTap($event)">
+  <div #scroller class="scroller" (scroll)="onScrolled()" [class.two]="view().columns === 2" [style.font-size.rem]="view().fontSize" (click)="onSongTap($event)">
     <app-song-view [song]="p.song" [beats]="beats()" />
   </div>
   <div class="turn">

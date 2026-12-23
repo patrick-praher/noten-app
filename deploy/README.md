@@ -17,6 +17,8 @@ the session in an encrypted cookie. Every user has their own library.
 Serve the app over HTTPS (e.g. DSM *Login Portal → Reverse Proxy* → `http://localhost:8095`):
 screen wake lock and installing the app on the tablet only work in a secure context. The nginx
 container passes `X-Forwarded-Proto`/`X-Forwarded-Host` of such a proxy through to the backend.
+For band mode (live page turning) open the rule's *Custom Header* tab and add *Create → WebSocket*
+(see docs/BAND.md).
 
 Logging out ends the app session only – Synology offers no logout endpoint, so the SSO session
 stays active. Pieces uploaded before login was enabled can be taken over by the first user who

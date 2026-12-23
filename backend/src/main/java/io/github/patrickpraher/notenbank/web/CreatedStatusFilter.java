@@ -16,7 +16,7 @@ import java.util.Set;
  */
 public class CreatedStatusFilter {
 
-    private static final Set<String> CREATE_OPERATIONS = Set.of("createPiece", "createSetlist", "createCollection");
+    private static final Set<String> CREATE_OPERATIONS = Set.of("createPiece", "createSetlist", "createCollection", "createBandSession");
     private static final Set<String> ACCEPTED_OPERATIONS = Set.of("extractMetadata");
 
     @ServerResponseFilter

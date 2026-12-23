@@ -128,7 +128,7 @@
                             <apiPackage>io.github.patrickpraher.notenbank.api</apiPackage>
                             <modelPackage>io.github.patrickpraher.notenbank.api.model</modelPackage>
                             <!-- multipart upload and binary downloads are implemented by hand with Quarkus REST types -->
-                            <apisToGenerate>Pieces,Facets,Auth,ChordSheets,Metadata,Jobs,Setlists,Settings,Collections</apisToGenerate>
+                            <apisToGenerate>Pieces,Facets,Auth,ChordSheets,Metadata,Jobs,Setlists,Settings,Collections,Annotations</apisToGenerate>
                             <generateSupportingFiles>false</generateSupportingFiles>
                             <generateApiTests>false</generateApiTests>
                             <generateModelTests>false</generateModelTests>

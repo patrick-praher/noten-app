@@ -5,6 +5,8 @@ describe('offline', () => {
   it('queues only writes that may wait', () => {
     expect(isQueueable('PUT', '/api/v1/pieces/p1/settings')).toBe(true);
     expect(isQueueable('PUT', '/api/v1/me/preferences')).toBe(true);
+    expect(isQueueable('PUT', '/api/v1/pieces/p1/annotations/pages/3')).toBe(true);
+    expect(isQueueable('PUT', '/api/v1/pieces/p1/annotations/layers')).toBe(true);
     expect(isQueueable('POST', '/api/v1/pieces/p1/played')).toBe(true);
     expect(isQueueable('DELETE', '/api/v1/pieces/p1/favourite')).toBe(true);
     expect(isQueueable('PUT', '/api/v1/pieces/p1')).toBe(false); // edits need the version
@@ -25,7 +27,7 @@ describe('offline', () => {
   });
 
   it('keeps the chord text only for chord sheets', () => {
-    expect(pieceUrls({ id: 'p1', type: PieceType.SHEET })).toEqual(['/api/v1/pieces/p1', '/api/v1/pieces/p1/settings']);
+    expect(pieceUrls({ id: 'p1', type: PieceType.SHEET })).toEqual(['/api/v1/pieces/p1', '/api/v1/pieces/p1/settings', '/api/v1/pieces/p1/annotations']);
     expect(pieceUrls({ id: 'p2', type: PieceType.CHORD_SHEET })).toContain('/api/v1/pieces/p2/chordsheet');
   });
 });

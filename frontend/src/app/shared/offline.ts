@@ -92,7 +92,8 @@ export async function offlineObjectUrl(url: string): Promise<string | undefined>
 /** Writes that may wait: the last one per URL wins, like on the server. */
 export function isQueueable(method: string, url: string): boolean {
   const path = url.split('?')[0];
-  return (method === 'PUT' && (/\/pieces\/[^/]+\/settings$/.test(path) || path.endsWith('/me/preferences')))
+  return (method === 'PUT' && (/\/pieces\/[^/]+\/(settings|annotations\/layers|annotations\/pages\/\d+)$/.test(path)
+      || path.endsWith('/me/preferences')))
     || (method === 'POST' && /\/pieces\/[^/]+\/played$/.test(path))
     || ((method === 'PUT' || method === 'DELETE') && /\/pieces\/[^/]+\/favourite$/.test(path));
 }
@@ -125,7 +126,7 @@ export function queueWrite(write: QueuedWrite): void {
 /** URLs kept for a piece (the files come extra) */
 export function pieceUrls(piece: Pick<Piece, 'id' | 'type'>): string[] {
   const base = `${API_BASE}/pieces/${piece.id}`;
-  const urls = [base, `${base}/settings`];
+  const urls = [base, `${base}/settings`, `${base}/annotations`];
   if (piece.type === PieceType.CHORD_SHEET) urls.push(`${base}/chordsheet`);
   return urls;
 }

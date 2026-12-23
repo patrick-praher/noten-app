@@ -80,6 +80,19 @@ test.describe('touch targets', () => {
     await expect(toggle).toBeChecked();
   });
 
+  test('drawing tools', async ({ page }) => {
+    await page.goto(PAGES['sheet']);
+    await ready['sheet'](page);
+    await page.locator('.stage').tap({ position: { x: 400, y: 300 } });
+    await page.getByRole('button', { name: 'Anmerkungen zeichnen' }).click();
+    const tools = page.getByRole('toolbar', { name: 'Zeichenwerkzeuge' });
+    await expect(tools).toBeVisible();
+    expect(await smallTargets(page)).toEqual([]);
+    await tools.getByRole('button', { name: 'Ebenen' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Ebene hinzufügen' })).toBeVisible();
+    expect(await smallTargets(page)).toEqual([]);
+  });
+
   test('metronome panel and indicator', async ({ page }) => {
     await page.goto(PAGES['sheet']);
     await ready['sheet'](page);

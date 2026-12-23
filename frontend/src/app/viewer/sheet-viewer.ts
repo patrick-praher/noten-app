@@ -18,12 +18,14 @@ import {
 import { PageSource } from './page-source';
 import { RenderCache } from './render-cache';
 import { ViewerSettings } from './viewer-settings';
-import { DEFAULT_PIECE_VIEW, PieceView, PieceViewStore, Preferences } from '../shared/view-settings';
+import { DEFAULT_PIECE_VIEW, PieceView, PieceViewStore, Preferences, samePieceView } from '../shared/view-settings';
 import { AddToSetlist } from '../setlists/add-to-setlist';
 import { SetlistBar } from '../setlists/setlist-bar';
 import { SetlistPlay } from '../setlists/setlist-play';
 import { Metronome } from '../shared/metronome';
 import { MetronomeIndicator, MetronomePanel } from '../shared/metronome-panel';
+import { AutoScroll, estimateDuration } from '../shared/auto-scroll';
+import { AutoScrollBar } from '../shared/auto-scroll-bar';
 
 const PAGE_GAP = 4;
 const MENU_HIDE_MS = 3000;
@@ -37,8 +39,9 @@ const MENU_HIDE_MS = 3000;
   imports: [
     RouterLink, MatButtonModule, MatButtonToggleModule, MatIconModule, MatProgressSpinnerModule,
     MatSliderModule, MatSlideToggleModule, SetlistBar, AddToSetlist, MetronomePanel, MetronomeIndicator,
+    AutoScrollBar,
   ],
-  providers: [Metronome],
+  providers: [Metronome, AutoScroll],
   templateUrl: './sheet-viewer.html',
   styleUrl: './sheet-viewer.scss',
   host: {
@@ -82,6 +85,9 @@ export class SheetViewer {
   readonly settingsOpen = signal(false);
   readonly metronomeOpen = signal(false);
   readonly metronome = inject(Metronome);
+  readonly autoScroll = inject(AutoScroll);
+  /** auto-scroll is turning to the next page */
+  private autoTurning = false;
   readonly learning = signal<Action | null>(null);
   readonly edgeHint = signal<string | null>(null);
   readonly isFullscreen = signal(!!document.fullscreenElement);
@@ -169,6 +175,7 @@ export class SheetViewer {
       this.pieceViewId = id;
       this.piece.set(piece);
       this.metronome.usePiece(piece);
+      this.autoScroll.stop();
       if (!piece.files.length) {
         this.error.set($localize`Dieses Stück hat keine Notendatei.`);
         return;
@@ -177,6 +184,7 @@ export class SheetViewer {
       this.source = await PageSource.load(piece.files, (f) => fileUrl(piece.id, f.id));
       this.cache = new RenderCache(this.source);
       this.pageCount.set(this.source.count);
+      this.autoScroll.setDuration(view.scrollDuration ?? estimateDuration({ pages: this.source.count }));
       // in a setlist a piece starts at the top, or at its end when coming back from the next one
       this.first.set(this.at() === 'end' ? this.source.count - 1 : this.setlist() ? 0 : Math.min(view.lastPage, this.source.count - 1));
       this.applyLayout();
@@ -279,6 +287,11 @@ export class SheetViewer {
     if (!action) return;
     event.preventDefault();
     if (event.repeat) return; // a held pedal must not race through the piece
+    // while scrolling by itself, "next" pauses and resumes
+    if (this.autoScroll.state() !== 'off' && action === 'next') {
+      this.toggleAutoScrollPause();
+      return;
+    }
     this.turnPage(action);
   }
 
@@ -299,6 +312,10 @@ export class SheetViewer {
       return;
     }
     if (Math.hypot(dx, dy) > 12) return; // a scroll or an aborted swipe
+    if (this.autoScroll.state() !== 'off') {
+      this.toggleAutoScrollPause();
+      return;
+    }
     const rect = this.stage().nativeElement.getBoundingClientRect();
     const zone = tapZone(event.clientX - rect.left, rect.width);
     if (zone === 'menu') this.toggleMenu();
@@ -323,6 +340,47 @@ export class SheetViewer {
     }, MENU_HIDE_MS);
   }
 
+  /** Auto-scroll needs the page width mode: it switches to it for this piece. */
+  startAutoScroll(): void {
+    if (this.mode() !== 'width') this.setMode('width');
+    this.menuVisible.set(false);
+    this.settingsOpen.set(false);
+    // after the new layout has been drawn
+    setTimeout(() => {
+      this.autoScroll.start(this.stage().nativeElement, {
+        share: 1 / Math.max(1, this.pageCount()),
+        onEnd: () => this.autoScrollEnd(),
+      });
+    }, this.layout().fitWidth ? 0 : 400);
+  }
+
+  private autoScrollEnd(): boolean {
+    if (this.autoTurning) return true;
+    const target = turn(this.first(), this.pageCount(), this.layout(), 'next');
+    if (target === null) {
+      this.hint($localize`Ende`);
+      return false;
+    }
+    this.autoTurning = true;
+    this.first.set(target);
+    void this.show('top').finally(() => {
+      this.autoTurning = false;
+      this.autoScroll.restart();
+    });
+    return true;
+  }
+
+  toggleAutoScrollPause(): void {
+    this.autoScroll.toggle();
+    // paused: the bar is there to change something
+    this.menuVisible.set(this.autoScroll.state() === 'paused');
+    clearTimeout(this.menuTimer);
+  }
+
+  saveScrollDuration(seconds: number): void {
+    this.updatePieceView({ scrollDuration: seconds });
+  }
+
   toggleMetronome(): void {
     this.metronomeOpen.update((v) => !v);
     if (this.metronomeOpen()) this.settingsOpen.set(false);
@@ -338,6 +396,7 @@ export class SheetViewer {
 
   /** Display mode of this piece; "Für alle Stücke" makes it the default */
   setMode(mode: DisplayMode): void {
+    if (mode !== 'width') this.autoScroll.stop();
     this.updatePieceView({ displayMode: mode });
     this.scheduleMenuHide();
   }
@@ -359,7 +418,7 @@ export class SheetViewer {
     const id = this.pieceViewId;
     if (!id) return;
     const next = { ...this.pieceView(), ...patch };
-    if (next.lastPage === this.pieceView().lastPage && next.displayMode === this.pieceView().displayMode) return;
+    if (samePieceView(next, this.pieceView())) return;
     this.pieceView.set(next);
     this.store.save(id, next);
   }

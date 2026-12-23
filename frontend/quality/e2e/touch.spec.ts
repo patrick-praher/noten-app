@@ -61,6 +61,19 @@ test.describe('touch targets', () => {
     await expect(page.getByRole('button', { name: /^Metronom \d+ BPM/ })).toBeVisible();
   });
 
+  test('auto-scroll controls', async ({ page }) => {
+    await page.goto(PAGES['chords']);
+    await ready['chords'](page);
+    await page.getByRole('button', { name: 'Automatisch scrollen' }).click();
+    const bar = page.getByRole('toolbar', { name: 'Automatisch scrollen' });
+    await expect(bar).toBeVisible();
+    expect(await smallTargets(page)).toEqual([]);
+    await bar.getByRole('button', { name: 'Pause' }).click();
+    await expect(bar.getByRole('button', { name: 'Weiter scrollen' })).toBeVisible();
+    await bar.getByRole('button', { name: 'Automatisch scrollen beenden' }).click();
+    await expect(bar).toBeHidden();
+  });
+
   test('chord viewer menus and diagrams', async ({ page }) => {
     await page.goto(PAGES['chords']);
     await ready['chords'](page);

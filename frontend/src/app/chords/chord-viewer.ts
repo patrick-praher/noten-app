@@ -24,6 +24,8 @@ import { SetlistPlay } from '../setlists/setlist-play';
 import { beatsOf } from './strum';
 import { Metronome } from '../shared/metronome';
 import { MetronomeIndicator, MetronomePanel } from '../shared/metronome-panel';
+import { AutoScroll, estimateDuration } from '../shared/auto-scroll';
+import { AutoScrollBar } from '../shared/auto-scroll-bar';
 
 const FONT_SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.35, 1.5, 1.7, 1.9, 2.2];
 const COLUMN_GAP = 48;
@@ -34,9 +36,9 @@ const COLUMN_GAP = 48;
   imports: [
     RouterLink, MatButtonModule, MatButtonToggleModule, MatIconModule, MatMenuModule, MatProgressBarModule,
     MatSnackBarModule, MatTooltipModule, SongView, ChordPanel, SetlistBar, AddToSetlist,
-    MetronomePanel, MetronomeIndicator,
+    MetronomePanel, MetronomeIndicator, AutoScrollBar,
   ],
-  providers: [Metronome],
+  providers: [Metronome, AutoScroll],
   templateUrl: './chord-viewer.html',
   styleUrl: './chord-viewer.scss',
   host: {
@@ -62,6 +64,7 @@ export class ChordViewer {
   readonly play = inject(SetlistPlay);
   readonly metronome = inject(Metronome);
   readonly metronomeOpen = signal(false);
+  readonly autoScroll = inject(AutoScroll);
 
   readonly piece = signal<Piece | undefined>(undefined);
   readonly source = signal<Song | undefined>(undefined);
@@ -135,6 +138,10 @@ export class ChordViewer {
         this.piece.set(piece);
         const song = parseChordPro(sheet.source);
         this.source.set(song);
+        this.autoScroll.stop();
+        const lines = song.sections.flatMap((s) => s.lines).filter((l) => l.kind === 'lyrics' || l.kind === 'tab').length;
+        const tempo = piece.tempo ?? (Number(song.meta['tempo']) || undefined);
+        this.autoScroll.setDuration(view.scrollDuration ?? estimateDuration({ lines }, tempo, beatsOf(piece.timeSignature ?? song.meta['time'])));
         this.metronome.usePiece({
           tempo: piece.tempo ?? (Number(song.meta['tempo']) || undefined),
           timeSignature: piece.timeSignature ?? song.meta['time'],
@@ -197,7 +204,28 @@ export class ChordViewer {
   }
 
   setColumns(columns: 1 | 2): void {
+    if (columns === 2) this.autoScroll.stop();
     this.prefs.update({ chordColumns: columns });
+  }
+
+  /** Auto-scroll runs down one column: two columns switch to one. */
+  startAutoScroll(): void {
+    if (this.view().columns === 2) this.setColumns(1);
+    setTimeout(() => {
+      const el = this.scroller()?.nativeElement;
+      if (el) this.autoScroll.start(el);
+    });
+  }
+
+  /** A tap on the song pauses or resumes auto-scroll. */
+  onSongTap(event: Event): void {
+    if (this.autoScroll.state() === 'off') return;
+    if (event.target instanceof Element && event.target.closest('button, a')) return;
+    this.autoScroll.toggle();
+  }
+
+  saveScrollDuration(seconds: number): void {
+    this.local.update((s) => ({ ...s, scrollDuration: seconds }));
   }
 
   /** One screen forward or back: down in one column, to the next two columns in two. */
@@ -232,6 +260,11 @@ export class ChordViewer {
     if (!action) return;
     event.preventDefault();
     if (event.repeat) return;
+    // while scrolling by itself, "next" pauses and resumes
+    if (this.autoScroll.state() !== 'off' && action === 'next') {
+      this.autoScroll.toggle();
+      return;
+    }
     this.scroll(action === 'next' ? 1 : -1);
   }
 

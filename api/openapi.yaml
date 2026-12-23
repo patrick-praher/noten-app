@@ -936,6 +936,7 @@ components:
         lastPage: { type: integer, format: int32, minimum: 0, description: First page shown when the piece was left (0-based) }
         displayMode: { $ref: '#/components/schemas/DisplayMode' }
         fontSize: { type: number, format: float, minimum: 0.5, maximum: 4, description: Chord sheet text size in rem }
+        scrollDuration: { type: integer, format: int32, minimum: 10, maximum: 3600, description: 'Auto-scroll: seconds from top to bottom' }
         updatedAt: { type: string, format: date-time, readOnly: true, description: Empty when never saved }
 
     UserPreferences:

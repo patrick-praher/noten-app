@@ -47,6 +47,7 @@ public class SettingsService {
         e.lastPage = in.getLastPage();
         e.displayMode = in.getDisplayMode() == null ? null : in.getDisplayMode().toString();
         e.fontSize = in.getFontSize();
+        e.scrollDuration = in.getScrollDuration();
         e.updatedAt = Instant.now();
         e.persist();
         return toApi(e);
@@ -83,6 +84,7 @@ public class SettingsService {
                 .strum(e.strum).lastPage(e.lastPage)
                 .displayMode(e.displayMode == null ? null : DisplayMode.fromValue(e.displayMode))
                 .fontSize(e.fontSize)
+                .scrollDuration(e.scrollDuration)
                 .updatedAt(e.updatedAt.atOffset(ZoneOffset.UTC));
     }
 

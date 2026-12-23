@@ -34,6 +34,9 @@ public class PieceSettingsEntity extends PanacheEntityBase {
     public String displayMode;
     @Column(name = "font_size")
     public Float fontSize;
+
+    @Column(name = "scroll_duration")
+    public Integer scrollDuration;
     @Column(name = "updated_at", nullable = false)
     public Instant updatedAt;
 

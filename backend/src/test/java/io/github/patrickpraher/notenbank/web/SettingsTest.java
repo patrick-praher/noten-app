@@ -25,13 +25,14 @@ class SettingsTest {
                 .body("transpose", nullValue()).body("updatedAt", nullValue());
 
         given().contentType(ContentType.JSON).body(Map.of("transpose", -2, "capo", 3, "accidentals", "flat",
-                        "strum", "", "lastPage", 4, "displayMode", "double", "fontSize", 1.5))
+                        "strum", "", "lastPage", 4, "displayMode", "double", "fontSize", 1.5, "scrollDuration", 210))
                 .put("/api/v1/pieces/" + id + "/settings").then().statusCode(200)
                 .body("updatedAt", notNullValue());
         given().get("/api/v1/pieces/" + id + "/settings").then()
                 .body("transpose", is(-2)).body("capo", is(3)).body("accidentals", is("flat"))
                 .body("strum", is("")).body("lastPage", is(4)).body("displayMode", is("double"))
-                .body("fontSize", is(1.5f));
+                .body("fontSize", is(1.5f))
+                .body("scrollDuration", is(210));
 
         // PUT replaces: what is missing goes back to the default
         given().contentType(ContentType.JSON).body(Map.of("lastPage", 7))

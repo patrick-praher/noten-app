@@ -15,7 +15,8 @@
     "i18n:extract": "ng extract-i18n --output-path .i18n",
     "i18n:check": "npm run i18n:extract && node scripts/check-i18n.mjs .i18n/messages.json src/locale/messages.en.json",
     "e2e": "playwright test -c quality/playwright.config.ts",
-    "lighthouse": "lhci autorun --config=quality/lighthouserc.cjs"
+    "lighthouse": "lhci autorun --config=quality/lighthouserc.cjs",
+    "prei18n:extract": "npm run generate:api"
   },
   "private": true,
   "packageManager": "npm@11.21.3",

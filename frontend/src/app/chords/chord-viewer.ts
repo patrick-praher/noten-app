@@ -93,7 +93,7 @@ export class ChordViewer {
     const song = this.source();
     if (!song) return undefined;
     const s = this.local();
-    return playback(song, this.piece()?.key, s.transpose, s.capo, s.accidentals);
+    return playback(song, this.piece()?.key, s.transpose, s.capo, s.accidentals, s.simplify);
   });
   readonly suggestedCapo = computed(() => {
     const p = this.playback();
@@ -172,6 +172,11 @@ export class ChordViewer {
 
   transpose(delta: number): void {
     this.local.update((s) => ({ ...s, transpose: ((s.transpose + delta + 17) % 12) - 5 }));
+  }
+
+  /** for beginners: triads only (#26) */
+  toggleSimplify(): void {
+    this.local.update((s) => ({ ...s, simplify: !s.simplify }));
   }
 
   setCapo(capo: number): void {

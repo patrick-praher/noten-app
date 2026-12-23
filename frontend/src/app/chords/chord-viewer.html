@@ -76,6 +76,9 @@
         <button mat-icon-button (click)="fontSize(-1)" i18n-aria-label aria-label="Kleiner"><mat-icon>text_decrease</mat-icon></button>
         <button mat-icon-button (click)="fontSize(1)" i18n-aria-label aria-label="Größer"><mat-icon>text_increase</mat-icon></button>
       </div>
+      <button mat-menu-item role="menuitemcheckbox" [attr.aria-checked]="local().simplify" (click)="toggleSimplify()">
+        <mat-icon>{{ local().simplify ? 'check_box' : 'check_box_outline_blank' }}</mat-icon> <ng-container i18n>Einfache Akkorde (Cmaj7 → C)</ng-container>
+      </button>
       @if (ownFontSize()) {
         <button mat-menu-item (click)="fontSizeAsDefault()"><mat-icon>text_format</mat-icon> <ng-container i18n>Schriftgröße für alle Lieder</ng-container></button>
       }

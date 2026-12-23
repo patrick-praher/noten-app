@@ -59,6 +59,7 @@ public class SettingsService {
         e.fontSize = in.getFontSize();
         e.scrollDuration = in.getScrollDuration();
         e.halfPage = in.getHalfPage();
+        e.simplify = in.getSimplify();
         Crop crop = in.getCrop();
         e.cropTop = crop == null ? null : crop.getTop();
         e.cropRight = crop == null ? null : crop.getRight();
@@ -106,6 +107,7 @@ public class SettingsService {
                 .fontSize(e.fontSize)
                 .scrollDuration(e.scrollDuration)
                 .halfPage(e.halfPage)
+                .simplify(e.simplify)
                 .crop(e.cropTop == null ? null
                         : new Crop().top(e.cropTop).right(e.cropRight).bottom(e.cropBottom).left(e.cropLeft))
                 .bookmarks(fromJson(e.bookmarks, new TypeReference<List<Bookmark>>() { }))

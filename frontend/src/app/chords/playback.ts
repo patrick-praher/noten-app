@@ -5,7 +5,7 @@
  * on tab sites): they are shapes. The sounding key is written + song capo + transpose; with the
  * player's capo the displayed shapes are sounding − capo.
  */
-import { Accidentals, isChord, keyOf, transposeChord, transposeKey } from './chord';
+import { Accidentals, isChord, keyOf, simplifyChord, transposeChord, transposeKey } from './chord';
 import { chordsOf, mapChords, Song } from './chordpro';
 
 export interface Playback {
@@ -26,7 +26,8 @@ export interface Playback {
 }
 
 export function playback(source: Song, pieceKey: string | undefined, transpose: number,
-                         capo: number | null, accidentals: Accidentals): Playback {
+                         capo: number | null, accidentals: Accidentals, simplify = false): Playback {
+  const simple = (c: string) => (simplify ? simplifyChord(c) : c);
   const songCapo = Math.max(0, Math.min(11, Number(source.meta['capo']) || 0));
   const usedCapo = capo ?? songCapo;
   const written = chordsOf(source);
@@ -35,7 +36,7 @@ export function playback(source: Song, pieceKey: string | undefined, transpose: 
   const soundingKey = writtenKey ? transposeKey(writtenKey, soundingSteps) : null;
   const shapeKey = soundingKey ? transposeKey(soundingKey, -usedCapo) : null;
   const shapeSteps = soundingSteps - usedCapo;
-  const song = mapChords(source, (c) => transposeChord(c, shapeSteps, shapeKey, accidentals));
+  const song = mapChords(source, (c) => simple(transposeChord(c, shapeSteps, shapeKey, accidentals)));
   return {
     song,
     writtenKey,
@@ -43,9 +44,9 @@ export function playback(source: Song, pieceKey: string | undefined, transpose: 
     shapeKey,
     songCapo,
     capo: usedCapo,
-    soundingChords: written.map((c) => transposeChord(c, soundingSteps, soundingKey, 'sharp')),
+    soundingChords: written.map((c) => simple(transposeChord(c, soundingSteps, soundingKey, 'sharp'))),
     guitarChords: unique(chordsOf(song).filter(isChord)),
-    pianoChords: unique(written.filter(isChord).map((c) => transposeChord(c, soundingSteps, soundingKey, accidentals))),
+    pianoChords: unique(written.filter(isChord).map((c) => simple(transposeChord(c, soundingSteps, soundingKey, accidentals)))),
   };
 }
 

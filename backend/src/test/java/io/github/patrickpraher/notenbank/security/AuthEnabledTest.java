@@ -2,6 +2,7 @@ package io.github.patrickpraher.notenbank.security;
 
 import io.github.patrickpraher.notenbank.api.model.PieceType;
 import io.github.patrickpraher.notenbank.domain.PieceEntity;
+import io.github.patrickpraher.notenbank.domain.PieceSettingsEntity;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
@@ -71,6 +72,14 @@ class AuthEnabledTest {
     void claimPiecesFromBeforeLogin() {
         String title = "Before login " + UUID.randomUUID();
         UUID old = persist(CurrentUser.LOCAL_USER, title);
+        QuarkusTransaction.requiringNew().run(() -> {
+            PieceSettingsEntity settings = new PieceSettingsEntity();
+            settings.owner = CurrentUser.LOCAL_USER;
+            settings.pieceId = old;
+            settings.lastPage = 5;
+            settings.updatedAt = java.time.Instant.now();
+            settings.persist();
+        });
 
         given().when().get("/api/v1/me").then().body("unclaimedPieces", greaterThanOrEqualTo(1));
         given().when().get("/api/v1/pieces/" + old).then().statusCode(404);
@@ -81,6 +90,7 @@ class AuthEnabledTest {
         given().when().get("/api/v1/pieces/" + old).then().statusCode(200)
                 .body("title", is(title))
                 .body("artists", contains("Same Artist"));
+        given().when().get("/api/v1/pieces/" + old + "/settings").then().body("lastPage", is(5));
         given().when().get("/api/v1/me").then().body("unclaimedPieces", is(0));
     }
 

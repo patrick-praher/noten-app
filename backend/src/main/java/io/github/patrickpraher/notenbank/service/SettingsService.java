@@ -1,0 +1,97 @@
+package io.github.patrickpraher.notenbank.service;
+
+import io.github.patrickpraher.notenbank.api.model.DisplayMode;
+import io.github.patrickpraher.notenbank.api.model.PieceSettings;
+import io.github.patrickpraher.notenbank.api.model.UserPreferences;
+import io.github.patrickpraher.notenbank.domain.PieceSettingsEntity;
+import io.github.patrickpraher.notenbank.domain.UserPreferencesEntity;
+import io.github.patrickpraher.notenbank.security.CurrentUser;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.transaction.Transactional;
+
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.UUID;
+
+/** View settings per user and piece, and per-user defaults. Last write wins. */
+@ApplicationScoped
+public class SettingsService {
+
+    private final CurrentUser user;
+    private final PieceService pieces;
+
+    public SettingsService(CurrentUser user, PieceService pieces) {
+        this.user = user;
+        this.pieces = pieces;
+    }
+
+    @Transactional
+    public PieceSettings forPiece(UUID pieceId) {
+        pieces.get(pieceId); // 404 unless it is the user's piece
+        return PieceSettingsEntity.find(user.id(), pieceId).map(SettingsService::toApi).orElseGet(PieceSettings::new);
+    }
+
+    @Transactional
+    public PieceSettings saveForPiece(UUID pieceId, PieceSettings in) {
+        pieces.get(pieceId);
+        PieceSettingsEntity e = PieceSettingsEntity.find(user.id(), pieceId).orElseGet(() -> {
+            PieceSettingsEntity n = new PieceSettingsEntity();
+            n.owner = user.id();
+            n.pieceId = pieceId;
+            return n;
+        });
+        e.transpose = in.getTranspose();
+        e.capo = in.getCapo();
+        e.accidentals = in.getAccidentals() == null ? null : in.getAccidentals().value();
+        e.strum = in.getStrum() == null ? null : in.getStrum().strip();
+        e.lastPage = in.getLastPage();
+        e.displayMode = in.getDisplayMode() == null ? null : in.getDisplayMode().toString();
+        e.fontSize = in.getFontSize();
+        e.updatedAt = Instant.now();
+        e.persist();
+        return toApi(e);
+    }
+
+    @Transactional
+    public UserPreferences preferences() {
+        UserPreferencesEntity e = UserPreferencesEntity.findById(user.id());
+        return e == null ? new UserPreferences() : toApi(e);
+    }
+
+    @Transactional
+    public UserPreferences savePreferences(UserPreferences in) {
+        UserPreferencesEntity e = UserPreferencesEntity.findById(user.id());
+        if (e == null) {
+            e = new UserPreferencesEntity();
+            e.owner = user.id();
+        }
+        e.displayMode = in.getDisplayMode() == null ? null : in.getDisplayMode().toString();
+        e.autoFullscreen = in.getAutoFullscreen();
+        e.chordFontSize = in.getChordFontSize();
+        e.chordColumns = in.getChordColumns();
+        e.diagrams = in.getDiagrams() == null ? null : in.getDiagrams().value();
+        e.largeDiagrams = in.getLargeDiagrams();
+        e.updatedAt = Instant.now();
+        e.persist();
+        return toApi(e);
+    }
+
+    static PieceSettings toApi(PieceSettingsEntity e) {
+        return new PieceSettings()
+                .transpose(e.transpose).capo(e.capo)
+                .accidentals(e.accidentals == null ? null : PieceSettings.AccidentalsEnum.fromValue(e.accidentals))
+                .strum(e.strum).lastPage(e.lastPage)
+                .displayMode(e.displayMode == null ? null : DisplayMode.fromValue(e.displayMode))
+                .fontSize(e.fontSize)
+                .updatedAt(e.updatedAt.atOffset(ZoneOffset.UTC));
+    }
+
+    static UserPreferences toApi(UserPreferencesEntity e) {
+        return new UserPreferences()
+                .displayMode(e.displayMode == null ? null : DisplayMode.fromValue(e.displayMode))
+                .autoFullscreen(e.autoFullscreen).chordFontSize(e.chordFontSize).chordColumns(e.chordColumns)
+                .diagrams(e.diagrams == null ? null : UserPreferences.DiagramsEnum.fromValue(e.diagrams))
+                .largeDiagrams(e.largeDiagrams)
+                .updatedAt(e.updatedAt.atOffset(ZoneOffset.UTC));
+    }
+}

@@ -1,0 +1,68 @@
+package io.github.patrickpraher.notenbank.web;
+
+import io.quarkus.test.junit.QuarkusTest;
+import io.restassured.http.ContentType;
+import org.junit.jupiter.api.Test;
+
+import java.util.Map;
+import java.util.UUID;
+
+import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.*;
+
+@QuarkusTest
+class SettingsTest {
+
+    private static String piece() {
+        return given().contentType(ContentType.JSON).body(Map.of("title", "Settings " + UUID.randomUUID()))
+                .post("/api/v1/pieces").then().statusCode(201).extract().path("id");
+    }
+
+    @Test
+    void pieceSettingsAreEmptyUntilSavedThenReplaced() {
+        String id = piece();
+        given().get("/api/v1/pieces/" + id + "/settings").then().statusCode(200)
+                .body("transpose", nullValue()).body("updatedAt", nullValue());
+
+        given().contentType(ContentType.JSON).body(Map.of("transpose", -2, "capo", 3, "accidentals", "flat",
+                        "strum", "", "lastPage", 4, "displayMode", "double", "fontSize", 1.5))
+                .put("/api/v1/pieces/" + id + "/settings").then().statusCode(200)
+                .body("updatedAt", notNullValue());
+        given().get("/api/v1/pieces/" + id + "/settings").then()
+                .body("transpose", is(-2)).body("capo", is(3)).body("accidentals", is("flat"))
+                .body("strum", is("")).body("lastPage", is(4)).body("displayMode", is("double"))
+                .body("fontSize", is(1.5f));
+
+        // PUT replaces: what is missing goes back to the default
+        given().contentType(ContentType.JSON).body(Map.of("lastPage", 7))
+                .put("/api/v1/pieces/" + id + "/settings").then().statusCode(200)
+                .body("lastPage", is(7)).body("transpose", nullValue()).body("strum", nullValue());
+
+        // deleting the piece deletes its settings with it
+        given().delete("/api/v1/pieces/" + id).then().statusCode(204);
+        given().get("/api/v1/pieces/" + id + "/settings").then().statusCode(404);
+    }
+
+    @Test
+    void validatesValues() {
+        String id = piece();
+        given().contentType(ContentType.JSON).body(Map.of("transpose", 12))
+                .put("/api/v1/pieces/" + id + "/settings").then().statusCode(400);
+        given().contentType(ContentType.JSON).body(Map.of("displayMode", "sideways"))
+                .put("/api/v1/pieces/" + id + "/settings").then().statusCode(400);
+        given().contentType(ContentType.JSON).body(Map.of())
+                .put("/api/v1/pieces/" + UUID.randomUUID() + "/settings").then().statusCode(404);
+    }
+
+    @Test
+    void preferences() {
+        given().contentType(ContentType.JSON).body(Map.of("displayMode", "width", "autoFullscreen", false,
+                        "chordFontSize", 1.35, "chordColumns", 2, "diagrams", "piano", "largeDiagrams", true))
+                .put("/api/v1/me/preferences").then().statusCode(200).body("updatedAt", notNullValue());
+        given().get("/api/v1/me/preferences").then().statusCode(200)
+                .body("displayMode", is("width")).body("autoFullscreen", is(false)).body("chordColumns", is(2))
+                .body("diagrams", is("piano")).body("largeDiagrams", is(true));
+        given().contentType(ContentType.JSON).body(Map.of("chordColumns", 3))
+                .put("/api/v1/me/preferences").then().statusCode(400);
+    }
+}

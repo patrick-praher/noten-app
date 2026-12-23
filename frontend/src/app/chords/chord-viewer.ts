@@ -8,12 +8,12 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { forkJoin } from 'rxjs';
+import { forkJoin, from } from 'rxjs';
 import { ChordSheetsService, Piece, PiecesService } from '../api';
 import { actionForKey } from '../viewer/navigation';
 import { ViewerSettings } from '../viewer/viewer-settings';
 import { Accidentals, suggestCapo } from './chord';
-import { ChordSettings, DEFAULT_PIECE_SETTINGS, PieceChordSettings } from './chord-settings';
+import { DEFAULT_PIECE_VIEW, PieceView, PieceViewStore, Preferences, samePieceView } from '../shared/view-settings';
 import { parseChordPro, Song } from './chordpro';
 import { playback } from './playback';
 import { ChordPanel, Instrument } from './chord-panel';
@@ -45,7 +45,8 @@ export class ChordViewer {
   private readonly sheetsApi = inject(ChordSheetsService);
   private readonly router = inject(Router);
   private readonly snack = inject(MatSnackBar);
-  private readonly settings = inject(ChordSettings);
+  private readonly store = inject(PieceViewStore);
+  private readonly prefs = inject(Preferences);
   private readonly viewerSettings = inject(ViewerSettings);
 
   /** Route parameter */
@@ -58,8 +59,16 @@ export class ChordViewer {
 
   readonly piece = signal<Piece | undefined>(undefined);
   readonly source = signal<Song | undefined>(undefined);
-  readonly local = signal<PieceChordSettings>(DEFAULT_PIECE_SETTINGS);
-  readonly view = this.settings.view;
+  /** this user's settings for the piece (server, #16) */
+  readonly local = signal<PieceView>(DEFAULT_PIECE_VIEW);
+  /** what the template shows: the piece's font size or the default, the rest from the defaults */
+  readonly view = computed(() => {
+    const p = this.prefs.value();
+    return { fontSize: this.local().fontSize ?? p.chordFontSize, columns: p.chordColumns, diagrams: p.diagrams, largeDiagrams: p.largeDiagrams };
+  });
+  /** the font size differs from the default: offer to make it the default */
+  readonly ownFontSize = computed(() => this.local().fontSize !== null && this.local().fontSize !== this.prefs.value().chordFontSize);
+  private loaded?: { id: string; view: PieceView };
   readonly capos = Array.from({ length: 10 }, (_, i) => i);
 
   readonly playback = computed(() => {
@@ -93,18 +102,28 @@ export class ChordViewer {
       const entry = this.entry();
       untracked(() => void this.play.sync(setlist, entry));
     });
+    // save what the user changes – not what was just loaded
     effect(() => {
-      const id = this.piece()?.id;
-      if (id) this.settings.saveForPiece(id, this.local());
+      const view = this.local();
+      const loaded = this.loaded;
+      if (!loaded || samePieceView(view, loaded.view)) return;
+      loaded.view = view;
+      this.store.save(loaded.id, view);
     });
     void this.requestWakeLock();
-    inject(DestroyRef).onDestroy(() => void this.wakeLock?.release().catch(() => undefined));
+    inject(DestroyRef).onDestroy(() => {
+      if (this.loaded) this.store.flush(this.loaded.id);
+      void this.wakeLock?.release().catch(() => undefined);
+    });
   }
 
   private load(id: string): void {
-    this.local.set(this.settings.forPiece(id));
-    forkJoin([this.piecesApi.getPiece({ pieceId: id }), this.sheetsApi.getChordSheet({ pieceId: id })]).subscribe({
-      next: ([piece, sheet]) => {
+    if (this.loaded) this.store.flush(this.loaded.id);
+    this.loaded = undefined;
+    forkJoin([this.piecesApi.getPiece({ pieceId: id }), this.sheetsApi.getChordSheet({ pieceId: id }), from(this.store.load(id))]).subscribe({
+      next: ([piece, sheet, view]) => {
+        this.loaded = { id, view };
+        this.local.set(view);
         this.piece.set(piece);
         this.source.set(parseChordPro(sheet.source));
         // coming back from the next piece of a setlist: start at the end of this one
@@ -135,31 +154,36 @@ export class ChordViewer {
 
   /** Back to the original key and capo; the chosen strumming pattern stays */
   reset(): void {
-    this.local.update((s) => ({ ...DEFAULT_PIECE_SETTINGS, strum: s.strum }));
+    this.local.update((s) => ({ ...s, transpose: 0, capo: null, accidentals: 'auto' }));
   }
 
   setDiagrams(diagrams: 'off' | Instrument): void {
-    this.view.update((v) => ({ ...v, diagrams }));
+    this.prefs.update({ diagrams });
   }
 
   toggleLargeDiagrams(): void {
-    this.view.update((v) => ({ ...v, largeDiagrams: !v.largeDiagrams }));
+    this.prefs.update({ largeDiagrams: !this.prefs.value().largeDiagrams });
   }
 
   setStrum(strum: string | null): void {
     this.local.update((s) => ({ ...s, strum }));
   }
 
+  /** Font size of this song; "Als Standard" makes it the size for all songs */
   fontSize(delta: number): void {
-    this.view.update((v) => {
-      const i = FONT_SIZES.findIndex((f) => f >= v.fontSize - 0.001);
-      const next = FONT_SIZES[Math.max(0, Math.min(FONT_SIZES.length - 1, (i < 0 ? 4 : i) + delta))];
-      return { ...v, fontSize: next };
-    });
+    const current = this.view().fontSize;
+    const i = FONT_SIZES.findIndex((f) => f >= current - 0.001);
+    const next = FONT_SIZES[Math.max(0, Math.min(FONT_SIZES.length - 1, (i < 0 ? 4 : i) + delta))];
+    this.local.update((s) => ({ ...s, fontSize: next }));
+  }
+
+  fontSizeAsDefault(): void {
+    this.prefs.update({ chordFontSize: this.view().fontSize });
+    this.local.update((s) => ({ ...s, fontSize: null }));
   }
 
   setColumns(columns: 1 | 2): void {
-    this.view.update((v) => ({ ...v, columns }));
+    this.prefs.update({ chordColumns: columns });
   }
 
   /** One screen forward or back: down in one column, to the next two columns in two. */

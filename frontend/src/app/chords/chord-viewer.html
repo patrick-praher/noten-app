@@ -59,6 +59,9 @@
         <button mat-icon-button (click)="fontSize(-1)" aria-label="Kleiner"><mat-icon>text_decrease</mat-icon></button>
         <button mat-icon-button (click)="fontSize(1)" aria-label="Größer"><mat-icon>text_increase</mat-icon></button>
       </div>
+      @if (ownFontSize()) {
+        <button mat-menu-item (click)="fontSizeAsDefault()"><mat-icon>text_format</mat-icon> Schriftgröße für alle Lieder</button>
+      }
       <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -- not a control: keeps the menu open while its toggles are used -->
       <div class="menu-row" (click)="$event.stopPropagation()">
         <span>Spalten</span>

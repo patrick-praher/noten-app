@@ -8,6 +8,8 @@ import { firstValueFrom } from 'rxjs';
 import { SettingsService } from '../api/api/settings.service';
 import { DisplayMode as ApiDisplayMode } from '../api/model/displayMode';
 import { PieceSettings, PieceSettingsAccidentalsEnum } from '../api/model/pieceSettings';
+import { Bookmark } from '../api/model/bookmark';
+import { LinkPoint } from '../api/model/linkPoint';
 import { UserPreferences, UserPreferencesDiagramsEnum } from '../api/model/userPreferences';
 import type { Accidentals } from '../chords/chord';
 import type { DisplayMode } from '../viewer/navigation';
@@ -55,11 +57,14 @@ export interface PieceView {
   /** half-page turns (one-page view) */
   halfPage: boolean;
   crop: Crop | null;
+  bookmarks: Bookmark[];
+  /** jump marks (#21) */
+  links: LinkPoint[];
 }
 
 export const DEFAULT_PIECE_VIEW: PieceView = {
   transpose: 0, capo: null, accidentals: 'auto', strum: null, lastPage: 0, displayMode: null, fontSize: null,
-  scrollDuration: null, halfPage: false, crop: null,
+  scrollDuration: null, halfPage: false, crop: null, bookmarks: [], links: [],
 };
 
 // ---- conversion (the API leaves out what is default) ---------------------------------------
@@ -100,6 +105,8 @@ export function pieceViewFromApi(s: PieceSettings): PieceView {
     scrollDuration: s.scrollDuration ?? null,
     halfPage: s.halfPage ?? false,
     crop: s.crop ?? null,
+    bookmarks: s.bookmarks ?? [],
+    links: s.links ?? [],
   };
 }
 
@@ -115,6 +122,8 @@ export function pieceViewToApi(v: PieceView): PieceSettings {
     scrollDuration: v.scrollDuration ?? undefined,
     halfPage: v.halfPage || undefined,
     crop: v.crop && (v.crop.top || v.crop.right || v.crop.bottom || v.crop.left) ? v.crop : undefined,
+    bookmarks: v.bookmarks.length ? v.bookmarks : undefined,
+    links: v.links.length ? v.links : undefined,
   };
 }
 

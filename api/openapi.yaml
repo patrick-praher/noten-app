@@ -1030,6 +1030,15 @@ components:
         scrollDuration: { type: integer, format: int32, minimum: 10, maximum: 3600, description: 'Auto-scroll: seconds from top to bottom' }
         halfPage: { type: boolean, description: 'Half-page turns: the top half of the next page comes first' }
         crop: { $ref: '#/components/schemas/Crop' }
+        bookmarks:
+          type: array
+          maxItems: 200
+          items: { $ref: '#/components/schemas/Bookmark' }
+        links:
+          description: Jump marks (repeats, D.C./D.S., coda)
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/LinkPoint' }
         updatedAt: { type: string, format: date-time, readOnly: true, description: Empty when never saved }
 
     UserPreferences:
@@ -1044,6 +1053,33 @@ components:
         largeDiagrams: { type: boolean }
         nightMode: { type: boolean, description: Sheet music inverted (light on dark) }
         updatedAt: { type: string, format: date-time, readOnly: true, description: Empty when never saved }
+
+    Bookmark:
+      type: object
+      required: [name, page]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        page: { type: integer, format: int32, minimum: 0, description: 0-based page of the piece }
+
+    LinkPoint:
+      description: |
+        A jump mark: tapping it (or the pedal, see the viewer) goes to the target. Positions are
+        parts of the whole page (before cropping), 0 = left/top.
+      type: object
+      required: [page, x, y, targetPage, targetY]
+      properties:
+        page: { type: integer, format: int32, minimum: 0 }
+        x: { type: number, format: float, minimum: 0, maximum: 1 }
+        y: { type: number, format: float, minimum: 0, maximum: 1 }
+        targetPage: { type: integer, format: int32, minimum: 0 }
+        targetY: { type: number, format: float, minimum: 0, maximum: 1 }
+        label: { type: string, maxLength: 40, description: 'e.g. "D.S.", "Coda"' }
+        pass:
+          description: 'The pedal follows it the n-th time the page is left forward (D.S. al Coda: the D.S. 1, "To Coda" 2); missing = 1'
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 3
 
     Crop:
       description: Margins cut off every page of a piece, as parts of the page width/height

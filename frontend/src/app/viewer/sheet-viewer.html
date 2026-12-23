@@ -3,7 +3,35 @@
        (pointerdown)="onPointerDown($event)" (pointerup)="onPointerUp($event)"
        (pointercancel)="onPointerUp($event)">
     <div #pages class="pages" [class.double]="layout().pagesPerView === 2"></div>
+    <div class="marks-layer">
+      @for (m of markBoxes(); track m.index) {
+        <button type="button" class="mark" [style.left.px]="m.left" [style.top.px]="m.top" (click)="follow(m.index)"
+                (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()">{{ m.label }}</button>
+      }
+    </div>
   </div>
+
+  @if (placing(); as step) {
+    <div class="placing" role="status" (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()">
+      <span>
+        @if (step === 'source') {
+          <ng-container i18n>Tippe auf die Stelle mit dem Sprungzeichen (z. B. D.S.).</ng-container>
+        } @else {
+          <ng-container i18n>Blättere zum Ziel und tippe auf die Stelle, an der es weitergeht.</ng-container>
+        }
+      </span>
+      @if (step === 'target') {
+        <button mat-icon-button (click)="turnPage('prev')" i18n-aria-label aria-label="Seite zurück"><mat-icon>chevron_left</mat-icon></button>
+        <button mat-icon-button (click)="turnPage('next')" i18n-aria-label aria-label="Seite weiter"><mat-icon>chevron_right</mat-icon></button>
+      }
+      <button mat-button (click)="cancelLink()" i18n>Abbrechen</button>
+    </div>
+  }
+  @if (jumpBack()) {
+    <button mat-flat-button class="jump-back" (click)="back()" (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()">
+      <mat-icon>undo</mat-icon> {{ backLabel() }}
+    </button>
+  }
 
   @if (loading()) {
     <div class="center"><mat-spinner diameter="48" /></div>
@@ -41,6 +69,10 @@
       </mat-button-toggle-group>
       <app-setlist-bar />
       <app-add-to-setlist [pieceIds]="[id()]" [iconOnly]="true" />
+      <button mat-icon-button (click)="toggleMarks()" [attr.aria-pressed]="marksOpen()"
+              i18n-aria-label aria-label="Lesezeichen & Sprünge" i18n-title title="Lesezeichen & Sprünge">
+        <mat-icon>bookmarks</mat-icon>
+      </button>
       <button mat-icon-button (click)="startAutoScroll()" [disabled]="!pageCount()"
               i18n-aria-label aria-label="Automatisch scrollen" i18n-title title="Automatisch scrollen">
         <mat-icon>keyboard_double_arrow_down</mat-icon>
@@ -83,6 +115,14 @@
   } @else if (metronome.running()) {
     <app-metronome-indicator [class.raised]="menuVisible() && pageCount() > 1" (opened)="toggleMetronome()"
                              (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()" />
+  }
+
+  @if (marksOpen()) {
+    <app-marks-panel [bookmarks]="pieceView().bookmarks" [links]="pieceView().links" [page]="visible()[0] ?? 0"
+                     (closed)="toggleMarks()" (go)="goToMark($event)" (addBookmark)="addBookmark()"
+                     (removeBookmark)="removeBookmark($event)" (addLink)="startLink()" (removeLink)="removeLink($event)"
+                     (setPass)="setLinkPass($event.index, $event.pass)"
+                     (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()" />
   }
 
   @if (settingsOpen()) {

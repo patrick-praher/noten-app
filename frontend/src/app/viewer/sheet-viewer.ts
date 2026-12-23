@@ -15,6 +15,11 @@ import {
   Action, actionForKey, alignToView, bindKey, DEFAULT_KEYS, DisplayMode, halfPageApplies, keyLabel, Layout,
   neighbourViews, resolveLayout, swipeAction, tapZone, turn, turnHalf, visiblePages,
 } from './navigation';
+import { MatDialog } from '@angular/material/dialog';
+import { Bookmark, LinkPoint } from '../api';
+import { NameDialog, NameDialogData } from '../shared/name-dialog';
+import { leave, pedalJump, toPage, toShown } from './marks';
+import { MarksPanel } from './marks-panel';
 import { clampCrop, commonMargins, halfView, isCropped, marginsOf, MAX_CROP, NO_CROP } from './page-display';
 import { PageSource } from './page-source';
 import { RenderCache } from './render-cache';
@@ -40,7 +45,7 @@ const MENU_HIDE_MS = 3000;
   imports: [
     RouterLink, MatButtonModule, MatButtonToggleModule, MatIconModule, MatProgressSpinnerModule,
     MatSliderModule, MatSlideToggleModule, SetlistBar, AddToSetlist, MetronomePanel, MetronomeIndicator,
-    AutoScrollBar,
+    AutoScrollBar, MarksPanel,
   ],
   providers: [Metronome, AutoScroll],
   templateUrl: './sheet-viewer.html',
@@ -96,6 +101,20 @@ export class SheetViewer {
   readonly menuVisible = signal(true);
   readonly settingsOpen = signal(false);
   readonly metronomeOpen = signal(false);
+  private readonly dialog = inject(MatDialog);
+  // ---- bookmarks and jump marks (#21)
+  readonly marksOpen = signal(false);
+  /** placing a jump mark: first its spot, then its target */
+  readonly placing = signal<'source' | 'target' | null>(null);
+  private draft?: { page: number; x: number; y: number };
+  /** jump marks on the shown pages, in pixels of the page area */
+  readonly markBoxes = signal<{ index: number; left: number; top: number; label: string }[]>([]);
+  /** where a jump came from, for "zurück" */
+  readonly jumpBack = signal<{ first: number; half: boolean; passes: Map<number, number>; page: number } | null>(null);
+  /** how often each page was left forward (for the pedal and D.S. al Coda) */
+  private passes = new Map<number, number>();
+  readonly jumpLabel = $localize`Sprung`;
+  readonly backLabel = computed(() => $localize`Zurück zu Seite ${(this.jumpBack()?.page ?? 0) + 1}:page:`);
   readonly metronome = inject(Metronome);
   readonly autoScroll = inject(AutoScroll);
   /** auto-scroll is turning to the next page */
@@ -202,6 +221,9 @@ export class SheetViewer {
       this.autoScroll.setDuration(view.scrollDuration ?? estimateDuration({ pages: this.source.count }));
       // in a setlist a piece starts at the top, or at its end when coming back from the next one
       this.half.set(false);
+      this.passes = new Map();
+      this.jumpBack.set(null);
+      this.placing.set(null);
       this.first.set(this.at() === 'end' ? this.source.count - 1 : this.setlist() ? 0 : Math.min(view.lastPage, this.source.count - 1));
       this.applyLayout();
     } catch (e) {
@@ -256,6 +278,7 @@ export class SheetViewer {
     const stage = this.stage().nativeElement;
     if (scroll === 'top') stage.scrollTop = 0;
     if (scroll === 'bottom') stage.scrollTop = stage.scrollHeight;
+    this.placeMarks(half ? [] : canvases, pages);
     this.updatePieceView({ lastPage: pages[0] });
     cache.prefetch(neighbourViews(this.first(), this.pageCount(), this.layout()).flat());
   }
@@ -264,6 +287,7 @@ export class SheetViewer {
 
   turnPage(action: Action): void {
     if (!this.cache) return;
+    this.jumpBack.set(null);
     const layout = this.layout();
     const stage = this.stage().nativeElement;
     if (layout.fitWidth) {
@@ -277,6 +301,15 @@ export class SheetViewer {
         stage.scrollBy({ top: -step, behavior: 'smooth' });
         return;
       }
+    }
+    // leaving the view forward: a jump mark whose pass has come takes the pedal along (#21)
+    if (action === 'next' && !this.placing() && (!this.halfPage() || this.half())) {
+      const jump = pedalJump(this.pieceView().links, this.visible(), this.passes);
+      if (jump >= 0) {
+        void this.follow(jump);
+        return;
+      }
+      leave(this.passes, this.visible());
     }
     if (this.halfPage()) {
       const pos = turnHalf({ first: this.first(), half: this.half() }, this.pageCount(), action);
@@ -348,6 +381,10 @@ export class SheetViewer {
       return;
     }
     if (Math.hypot(dx, dy) > 12) return; // a scroll or an aborted swipe
+    if (this.placing()) {
+      void this.placeAt(event.clientX, event.clientY);
+      return;
+    }
     if (this.autoScroll.state() !== 'off') {
       this.toggleAutoScrollPause();
       return;
@@ -372,7 +409,7 @@ export class SheetViewer {
   scheduleMenuHide(): void {
     clearTimeout(this.menuTimer);
     this.menuTimer = setTimeout(() => {
-      if (!this.settingsOpen() && !this.metronomeOpen()) this.menuVisible.set(false);
+      if (!this.settingsOpen() && !this.metronomeOpen() && !this.marksOpen()) this.menuVisible.set(false);
     }, MENU_HIDE_MS);
   }
 
@@ -419,13 +456,19 @@ export class SheetViewer {
 
   toggleMetronome(): void {
     this.metronomeOpen.update((v) => !v);
-    if (this.metronomeOpen()) this.settingsOpen.set(false);
+    if (this.metronomeOpen()) {
+      this.settingsOpen.set(false);
+      this.marksOpen.set(false);
+    }
     else this.scheduleMenuHide();
   }
 
   toggleSettings(): void {
     this.settingsOpen.update((v) => !v);
-    if (this.settingsOpen()) this.metronomeOpen.set(false);
+    if (this.settingsOpen()) {
+      this.metronomeOpen.set(false);
+      this.marksOpen.set(false);
+    }
     this.learning.set(null);
     if (!this.settingsOpen()) this.scheduleMenuHide();
   }
@@ -448,6 +491,133 @@ export class SheetViewer {
 
   setAutoFullscreen(on: boolean): void {
     this.prefs.update({ autoFullscreen: on });
+  }
+
+  // ---- bookmarks and jump marks (#21) ---------------------------------------------
+
+  toggleMarks(): void {
+    this.marksOpen.update((v) => !v);
+    if (this.marksOpen()) {
+      this.settingsOpen.set(false);
+      this.metronomeOpen.set(false);
+    } else {
+      this.scheduleMenuHide();
+    }
+  }
+
+  goToMark(page: number): void {
+    this.marksOpen.set(false);
+    this.goTo(page);
+    this.scheduleMenuHide();
+  }
+
+  async addBookmark(): Promise<void> {
+    const page = this.visible()[0] ?? 0;
+    const name = await this.askName({ title: $localize`Lesezeichen`, action: $localize`Speichern`, name: $localize`Seite ${page + 1}:page:` });
+    if (!name) return;
+    this.updatePieceView({ bookmarks: [...this.pieceView().bookmarks, { name, page }] });
+  }
+
+  removeBookmark(b: Bookmark): void {
+    this.updatePieceView({ bookmarks: this.pieceView().bookmarks.filter((x) => x !== b) });
+  }
+
+  removeLink(index: number): void {
+    this.updatePieceView({ links: this.pieceView().links.filter((_, i) => i !== index) });
+    void this.show('keep');
+  }
+
+  setLinkPass(index: number, pass: number): void {
+    this.updatePieceView({ links: this.pieceView().links.map((l, i) => (i === index ? { ...l, pass: pass === 1 ? undefined : pass } : l)) });
+  }
+
+  /** Placing a jump mark: tap its spot, turn to the target, tap the target. */
+  startLink(): void {
+    this.marksOpen.set(false);
+    this.menuVisible.set(false);
+    this.draft = undefined;
+    this.placing.set('source');
+    if (this.half()) {
+      this.half.set(false);
+      void this.show('keep');
+    }
+  }
+
+  cancelLink(): void {
+    this.placing.set(null);
+    this.draft = undefined;
+  }
+
+  private async placeAt(clientX: number, clientY: number): Promise<void> {
+    const canvases = Array.from(this.pagesEl().nativeElement.querySelectorAll('canvas'));
+    const k = canvases.findIndex((c) => {
+      const r = c.getBoundingClientRect();
+      return clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom;
+    });
+    if (k < 0) return;
+    const rect = canvases[k].getBoundingClientRect();
+    const page = this.visible()[k];
+    const point = toPage({ x: (clientX - rect.left) / rect.width, y: (clientY - rect.top) / rect.height }, this.pieceView().crop);
+    if (this.placing() === 'source') {
+      this.draft = { page, ...point };
+      this.placing.set('target');
+      return;
+    }
+    const source = this.draft;
+    if (!source) return;
+    this.placing.set(null);
+    const label = await this.askName({
+      title: $localize`Sprungmarke benennen`, action: $localize`Speichern`,
+      name: page < source.page ? 'D.S.' : 'Coda', placeholder: $localize`z. B. D.S., D.C., Coda, Wiederholung`,
+    });
+    if (!label) return;
+    const link: LinkPoint = { page: source.page, x: source.x, y: source.y, targetPage: page, targetY: point.y, label };
+    this.updatePieceView({ links: [...this.pieceView().links, link] });
+    this.goTo(source.page); // back to where the mark is
+  }
+
+  /** Goes to the target of a jump mark; "zurück" returns. */
+  async follow(index: number): Promise<void> {
+    const link = this.pieceView().links[index];
+    if (!link || link.targetPage >= this.pageCount() || this.placing()) return;
+    const passes = new Map(this.passes);
+    leave(this.passes, this.visible());
+    this.jumpBack.set({ first: this.first(), half: this.half(), passes, page: this.visible()[0] });
+    this.half.set(false);
+    this.first.set(alignToView(link.targetPage, this.pageCount(), this.layout()));
+    await this.show('top');
+    if (this.layout().fitWidth) {
+      const canvas = this.pagesEl().nativeElement.querySelector('canvas');
+      const y = toShown({ x: 0.5, y: link.targetY }, this.pieceView().crop)?.y ?? 0;
+      if (canvas) this.stage().nativeElement.scrollTop = canvas.offsetTop + y * canvas.offsetHeight - 24;
+    }
+  }
+
+  back(): void {
+    const b = this.jumpBack();
+    if (!b) return;
+    this.jumpBack.set(null);
+    this.passes = b.passes;
+    this.first.set(b.first);
+    this.half.set(b.half);
+    void this.show('top');
+  }
+
+  private placeMarks(canvases: HTMLCanvasElement[], pages: number[]): void {
+    const { links, crop } = this.pieceView();
+    const boxes: { index: number; left: number; top: number; label: string }[] = [];
+    canvases.forEach((c, k) => {
+      links.forEach((l, index) => {
+        if (l.page !== pages[k]) return;
+        const s = toShown(l, crop);
+        if (s) boxes.push({ index, left: c.offsetLeft + s.x * c.offsetWidth, top: c.offsetTop + s.y * c.offsetHeight, label: l.label || this.jumpLabel });
+      });
+    });
+    this.markBoxes.set(boxes);
+  }
+
+  private askName(data: NameDialogData): Promise<string | undefined> {
+    return firstValueFrom(this.dialog.open<NameDialog, NameDialogData, string>(NameDialog, { data }).afterClosed());
   }
 
   // ---- display adjustments (#20) ------------------------------------------------

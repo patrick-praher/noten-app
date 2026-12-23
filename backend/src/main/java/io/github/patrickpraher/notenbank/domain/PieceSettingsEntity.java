@@ -53,6 +53,12 @@ public class PieceSettingsEntity extends PanacheEntityBase {
 
     @Column(name = "crop_left")
     public Float cropLeft;
+
+    /** JSON array of Bookmark */
+    public String bookmarks;
+
+    /** JSON array of LinkPoint */
+    public String links;
     @Column(name = "updated_at", nullable = false)
     public Instant updatedAt;
 

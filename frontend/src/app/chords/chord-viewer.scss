@@ -23,3 +23,5 @@
         button { background: var(--mat-sys-surface-container-high); } }
 button.on { color: var(--mat-sys-primary); }
 app-metronome-panel { right: 72px; bottom: 8px; }
+
+.tuning-notes { margin-left: 8px; color: var(--mat-sys-on-surface-variant); }

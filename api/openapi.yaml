@@ -592,6 +592,31 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /pieces/{pieceId}/chordsheet/tuning:
+    parameters:
+      - $ref: '#/components/parameters/PieceId'
+    put:
+      tags: [ChordSheets]
+      operationId: setChordSheetTuning
+      summary: Set the instrument tuning the chord diagrams of this song are drawn for
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tuning]
+              properties:
+                tuning: { $ref: '#/components/schemas/Tuning' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChordSheet' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /pieces/import:
     post:
       tags: [Import]
@@ -991,10 +1016,18 @@ components:
 
     ChordSheet:
       type: object
-      required: [source, updatedAt]
+      required: [source, tuning, updatedAt]
       properties:
         source: { type: string }
+        tuning: { $ref: '#/components/schemas/Tuning' }
         updatedAt: { type: string, format: date-time }
+
+    Tuning:
+      description: |
+        Instrument and tuning for chord diagrams. HALF_STEP_DOWN shows standard shapes a half step
+        higher (they sound as written); UKULELE is G C E A.
+      type: string
+      enum: [STANDARD, DROP_D, DADGAD, OPEN_G, HALF_STEP_DOWN, UKULELE]
 
     SplitPart:
       type: object
@@ -1120,6 +1153,7 @@ components:
         chordColumns: { type: integer, format: int32, minimum: 1, maximum: 2 }
         diagrams: { type: string, enum: ['off', guitar, piano] }
         largeDiagrams: { type: boolean }
+        leftHanded: { type: boolean, description: Chord diagrams mirrored for left-handed players }
         nightMode: { type: boolean, description: Sheet music inverted (light on dark) }
         updatedAt: { type: string, format: date-time, readOnly: true, description: Empty when never saved }
 

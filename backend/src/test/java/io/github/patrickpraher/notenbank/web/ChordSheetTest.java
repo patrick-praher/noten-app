@@ -77,4 +77,20 @@ class ChordSheetTest {
         given().contentType(ContentType.JSON).body(Map.of("source", ""))
                 .when().put("/api/v1/pieces/" + id + "/chordsheet").then().statusCode(400);
     }
+
+    @Test
+    void tuningIsStoredPerSongAndKeptWhenTheTextChanges() {
+        String id = given().contentType(ContentType.JSON).body(Map.of("title", "Gestimmt", "type", "CHORD_SHEET"))
+                .when().post("/api/v1/pieces").then().statusCode(201).extract().path("id");
+        given().contentType(ContentType.JSON).body(Map.of("tuning", "DROP_D"))
+                .put("/api/v1/pieces/" + id + "/chordsheet/tuning").then().statusCode(404); // no text yet
+        given().contentType(ContentType.JSON).body(Map.of("source", "[D]Lied"))
+                .put("/api/v1/pieces/" + id + "/chordsheet").then().statusCode(200).body("tuning", is("STANDARD"));
+        given().contentType(ContentType.JSON).body(Map.of("tuning", "DROP_D"))
+                .put("/api/v1/pieces/" + id + "/chordsheet/tuning").then().statusCode(200).body("tuning", is("DROP_D"));
+        given().contentType(ContentType.JSON).body(Map.of("source", "[D]Lied neu"))
+                .put("/api/v1/pieces/" + id + "/chordsheet").then().statusCode(200).body("tuning", is("DROP_D"));
+        given().contentType(ContentType.JSON).body(Map.of("tuning", "BANJO"))
+                .put("/api/v1/pieces/" + id + "/chordsheet/tuning").then().statusCode(400);
+    }
 }

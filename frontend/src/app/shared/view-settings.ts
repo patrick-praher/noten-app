@@ -25,11 +25,13 @@ export interface Prefs {
   largeDiagrams: boolean;
   /** sheet music light on dark */
   nightMode: boolean;
+  /** chord diagrams mirrored (#27) */
+  leftHanded: boolean;
 }
 
 export const DEFAULT_PREFS: Prefs = {
   displayMode: 'auto', autoFullscreen: true, chordFontSize: 1.2, chordColumns: 1, diagrams: 'off', largeDiagrams: false,
-  nightMode: false,
+  nightMode: false, leftHanded: false,
 };
 
 /** Margins cut off every page, as parts of the page width/height */
@@ -78,6 +80,7 @@ export function prefsFromApi(p: UserPreferences): Prefs {
     diagrams: (p.diagrams as Diagrams | undefined) ?? DEFAULT_PREFS.diagrams,
     largeDiagrams: p.largeDiagrams ?? DEFAULT_PREFS.largeDiagrams,
     nightMode: p.nightMode ?? DEFAULT_PREFS.nightMode,
+    leftHanded: p.leftHanded ?? DEFAULT_PREFS.leftHanded,
   };
 }
 
@@ -90,6 +93,7 @@ export function prefsToApi(p: Prefs): UserPreferences {
     diagrams: p.diagrams as UserPreferencesDiagramsEnum,
     largeDiagrams: p.largeDiagrams,
     nightMode: p.nightMode,
+    leftHanded: p.leftHanded,
   };
 }
 

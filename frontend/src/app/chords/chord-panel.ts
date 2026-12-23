@@ -4,7 +4,10 @@ import { MatIcon } from '@angular/material/icon';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { pianoVoicing } from './chord-notes';
 import { GuitarDiagram } from './guitar-diagram';
-import { GuitarDb, guitarVoicings, loadGuitarDb } from './guitar-shapes';
+import { GuitarDb, guitarVoicings, GuitarVoicing, loadGuitarDb, loadUkuleleDb } from './guitar-shapes';
+import { transposeChord } from './chord';
+import { generateVoicings, mirror, tuningInfo } from './tunings';
+import { Tuning } from '../api';
 import { PianoDiagram } from './piano-diagram';
 import { strumPresets } from './strum';
 import { StrumView } from './strum-view';
@@ -50,6 +53,7 @@ export type Instrument = 'guitar' | 'piano';
           @if (instrument() === 'guitar') { Capo {{ capo() }} } @else { <ng-container i18n>klingend</ng-container> }
         </p>
       }
+      @if (instrument() === 'guitar' && tuningNote(); as t) { <p class="note" [title]="tuningLabel()">{{ t }}</p> }
       @for (item of items(); track item.name) {
         <button type="button" class="chord" (click)="next(item.name, item.count)" [disabled]="item.count < 2"
                 [attr.aria-label]="item.count > 1 ? nextVariant(item.name) : item.name">
@@ -99,6 +103,9 @@ export class ChordPanel {
   /** chords as they sound, each once */
   readonly pianoChords = input.required<string[]>();
   readonly capo = input(0);
+  /** for the fretted diagrams (#27) */
+  readonly tuning = input<Tuning | undefined>(undefined);
+  readonly leftHanded = input(false);
   readonly large = input(false);
   /** pattern shown ('' = none) and the one written in the song */
   readonly strum = input('');
@@ -110,15 +117,21 @@ export class ChordPanel {
 
   readonly presets = computed(() => strumPresets(this.beats()));
   private readonly db = signal<GuitarDb | undefined>(undefined);
-  readonly loading = computed(() => this.instrument() === 'guitar' && !this.db());
+  private readonly info = computed(() => tuningInfo(this.tuning()));
+  readonly loading = computed(() => this.instrument() === 'guitar' && this.info().source !== 'generated' && !this.db());
+  readonly tuningNote = computed(() => (this.info().id === Tuning.STANDARD ? '' : this.info().notes));
+  readonly tuningLabel = computed(() => this.info().label);
   /** voicing / inversion chosen per chord name */
   private readonly chosen = signal<Record<string, number>>({});
 
   constructor() {
     effect(() => {
-      if (this.instrument() === 'guitar' && !this.db()) {
-        loadGuitarDb().then((db) => this.db.set(db)).catch(() => undefined);
-      }
+      const source = this.info().source;
+      if (this.instrument() !== 'guitar' || source === 'generated') return;
+      this.db.set(undefined);
+      (source === 'ukulele' ? loadUkuleleDb() : loadGuitarDb()).then((db) => {
+        if (this.info().source === source) this.db.set(db);
+      }).catch(() => undefined);
     });
   }
 
@@ -136,14 +149,21 @@ export class ChordPanel {
       });
     }
     const db = this.db();
+    const info = this.info();
+    const flip = (v: GuitarVoicing | undefined) => (v && this.leftHanded() ? mirror(v) : v);
     return this.guitarChords().map((name) => {
-      const found = db ? guitarVoicings(db, name) : null;
-      const count = found?.voicings.length ?? 0;
+      // half step down: the shape of the chord a half step higher sounds as written
+      const lookup = info.shift ? transposeChord(name, info.shift) : name;
+      const found = info.source === 'generated'
+        ? { voicings: generateVoicings(info.strings, lookup), bassOnly: undefined }
+        : db ? guitarVoicings(db, lookup) : null;
+      const known = found && found.voicings.length ? found : null;
+      const count = known?.voicings.length ?? 0;
       const index = (chosen[name] ?? 0) % Math.max(1, count);
-      const parts = [count > 1 ? `${index + 1}/${count}` : '', found?.bassOnly ? `Bass ${found.bassOnly}` : ''];
+      const parts = [info.shift ? lookup : '', count > 1 ? `${index + 1}/${count}` : '', known?.bassOnly ? `Bass ${known.bassOnly}` : ''];
       return {
-        name, piano: undefined, guitar: found?.voicings[index], count,
-        caption: db && !found ? 'unbekannt' : parts.filter(Boolean).join(' · '),
+        name, piano: undefined, guitar: flip(known?.voicings[index]), count,
+        caption: (db || info.source === 'generated') && !known ? 'unbekannt' : parts.filter(Boolean).join(' · '),
       };
     });
   });

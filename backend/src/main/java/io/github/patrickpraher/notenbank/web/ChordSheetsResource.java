@@ -3,6 +3,8 @@ package io.github.patrickpraher.notenbank.web;
 import io.github.patrickpraher.notenbank.api.ChordSheetsApi;
 import io.github.patrickpraher.notenbank.api.model.ChordSheet;
 import io.github.patrickpraher.notenbank.api.model.ChordSheetInput;
+import io.github.patrickpraher.notenbank.api.model.SetChordSheetTuningRequest;
+import io.github.patrickpraher.notenbank.api.model.Tuning;
 import io.github.patrickpraher.notenbank.domain.ChordSheetEntity;
 import io.github.patrickpraher.notenbank.domain.PieceEntity;
 import io.github.patrickpraher.notenbank.service.JobService;
@@ -52,7 +54,19 @@ public class ChordSheetsResource implements ChordSheetsApi {
         return toApi(sheet);
     }
 
+    @Override
+    @Transactional
+    public ChordSheet setChordSheetTuning(UUID pieceId, SetChordSheetTuningRequest request) {
+        PieceEntity piece = pieces.get(pieceId);
+        if (piece.chordSheet == null) {
+            throw new NotFoundException("Piece " + pieceId + " has no chord sheet");
+        }
+        piece.chordSheet.tuning = request.getTuning().toString();
+        return toApi(piece.chordSheet);
+    }
+
     private static ChordSheet toApi(ChordSheetEntity e) {
-        return new ChordSheet().source(e.source).updatedAt(e.updatedAt.atOffset(ZoneOffset.UTC));
+        return new ChordSheet().source(e.source).tuning(Tuning.fromValue(e.tuning))
+                .updatedAt(e.updatedAt.atOffset(ZoneOffset.UTC));
     }
 }

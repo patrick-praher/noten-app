@@ -23,15 +23,23 @@ export interface GuitarLookup {
   bassOnly?: string;
 }
 
-const DB_KEYS = ['C', 'Csharp', 'D', 'Eb', 'E', 'F', 'Fsharp', 'G', 'Ab', 'A', 'Bb', 'B'];
+/** chords-db key names: the guitar file uses Csharp/Fsharp, the ukulele file Db/Gb */
+const DB_KEYS = [['C'], ['Csharp', 'Db'], ['D'], ['Eb'], ['E'], ['F'], ['Fsharp', 'Gb'], ['G'], ['Ab'], ['A'], ['Bb'], ['B']];
 const SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 
 let loading: Promise<GuitarDb> | undefined;
+let loadingUkulele: Promise<GuitarDb> | undefined;
 
 export function loadGuitarDb(): Promise<GuitarDb> {
   loading ??= import('@tombatossals/chords-db/lib/guitar.json').then((m) => (m.default ?? m) as unknown as GuitarDb);
   return loading;
+}
+
+/** Ukulele shapes (G C E A), same format (#27). */
+export function loadUkuleleDb(): Promise<GuitarDb> {
+  loadingUkulele ??= import('@tombatossals/chords-db/lib/ukulele.json').then((m) => (m.default ?? m) as unknown as GuitarDb);
+  return loadingUkulele;
 }
 
 /** chords-db suffix for a chord quality ("" → major, "m7b5", "maj7" …) */
@@ -64,7 +72,7 @@ export function guitarVoicings(db: GuitarDb, name: string): GuitarLookup | null 
   if (!chord) return null;
   const pc = semitone(chord.root);
   if (pc < 0) return null;
-  const entries = db.chords[DB_KEYS[pc]] ?? [];
+  const entries = DB_KEYS[pc].map((k) => db.chords[k]).find(Boolean) ?? [];
   const suffix = dbSuffix(chord.quality);
   const find = (s: string) => entries.find((e) => e.suffix === s)?.positions;
 

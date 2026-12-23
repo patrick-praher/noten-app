@@ -18,6 +18,9 @@ import {
 import { PageSource } from './page-source';
 import { RenderCache } from './render-cache';
 import { ViewerSettings } from './viewer-settings';
+import { AddToSetlist } from '../setlists/add-to-setlist';
+import { SetlistBar } from '../setlists/setlist-bar';
+import { SetlistPlay } from '../setlists/setlist-play';
 
 const PAGE_GAP = 4;
 const MENU_HIDE_MS = 3000;
@@ -30,7 +33,7 @@ const MENU_HIDE_MS = 3000;
   selector: 'app-sheet-viewer',
   imports: [
     RouterLink, MatButtonModule, MatButtonToggleModule, MatIconModule, MatProgressSpinnerModule,
-    MatSliderModule, MatSlideToggleModule,
+    MatSliderModule, MatSlideToggleModule, SetlistBar, AddToSetlist,
   ],
   templateUrl: './sheet-viewer.html',
   styleUrl: './sheet-viewer.scss',
@@ -47,6 +50,11 @@ export class SheetViewer {
 
   /** Route parameter */
   readonly id = input.required<string>();
+  /** Query parameters while playing a setlist (see SetlistPlay) */
+  readonly setlist = input<string>();
+  readonly entry = input<string>();
+  readonly at = input<string>();
+  readonly play = inject(SetlistPlay);
 
   private readonly stage = viewChild.required<ElementRef<HTMLElement>>('stage');
   private readonly pagesEl = viewChild.required<ElementRef<HTMLElement>>('pages');
@@ -72,6 +80,8 @@ export class SheetViewer {
   });
   readonly keyLabel = keyLabel;
   readonly actions: Action[] = ['next', 'prev'];
+  /** last view of the piece: the next pedal press continues in the setlist */
+  readonly atLastView = computed(() => this.pageCount() > 0 && turn(this.first(), this.pageCount(), this.layout(), 'next') === null);
   readonly modes: { value: DisplayMode; icon: string; label: string }[] = [
     { value: 'auto', icon: 'screen_rotation', label: 'Automatisch (hoch: 1 Seite, quer: 2 Seiten)' },
     { value: 'single', icon: 'description', label: 'Eine Seite' },
@@ -95,6 +105,11 @@ export class SheetViewer {
     void this.requestWakeLock();
     this.scheduleMenuHide();
 
+    effect(() => {
+      const setlist = this.setlist();
+      const entry = this.entry();
+      untracked(() => void this.play.sync(setlist, entry));
+    });
     effect(() => {
       const id = this.id();
       untracked(() => void this.open(id));
@@ -138,7 +153,8 @@ export class SheetViewer {
       this.source = await PageSource.load(piece.files, (f) => fileUrl(piece.id, f.id));
       this.cache = new RenderCache(this.source);
       this.pageCount.set(this.source.count);
-      this.first.set(this.settings.lastPage(id));
+      // in a setlist a piece starts at the top, or at its end when coming back from the next one
+      this.first.set(this.at() === 'end' ? this.source.count - 1 : this.setlist() ? 0 : this.settings.lastPage(id));
       this.applyLayout();
     } catch (e) {
       console.error(e);
@@ -212,7 +228,7 @@ export class SheetViewer {
     }
     const target = turn(this.first(), this.pageCount(), layout, action);
     if (target === null) {
-      this.hint(action === 'next' ? 'Ende' : 'Anfang');
+      if (!this.play.go(action === 'next' ? 1 : -1)) this.hint(action === 'next' ? 'Ende' : 'Anfang');
       return;
     }
     this.first.set(target);

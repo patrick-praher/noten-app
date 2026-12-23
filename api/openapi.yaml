@@ -32,6 +32,8 @@ tags:
       directly; the others wait until the user accepts or rejects them.
   - name: Jobs
     description: Background work such as metadata extraction
+  - name: Setlists
+    description: Ordered lists of pieces for a gig, rehearsal or service, played one after another
   - name: Auth
     description: |
       Login via OpenID Connect (e.g. Synology SSO Server). The backend runs the authorization
@@ -216,6 +218,105 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Job' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /setlists:
+    get:
+      tags: [Setlists]
+      operationId: listSetlists
+      summary: All setlists of the user, upcoming dates first, then undated by name
+      responses:
+        '200':
+          description: The setlists
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/SetlistSummary' }
+    post:
+      tags: [Setlists]
+      operationId: createSetlist
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SetlistInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Setlist' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /setlists/{setlistId}:
+    parameters:
+      - $ref: '#/components/parameters/SetlistId'
+    get:
+      tags: [Setlists]
+      operationId: getSetlist
+      responses:
+        '200':
+          description: The setlist with its entries in order
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Setlist' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Setlists]
+      operationId: updateSetlist
+      summary: Replace name, date and entries (rename, reorder, add, remove)
+      description: |
+        Optimistic locking like pieces: send the setlist's `version` in `If-Match`.
+        Entries keep their id when it is sent back, so per-entry settings survive a reorder.
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SetlistInput' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Setlist' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [Setlists]
+      operationId: deleteSetlist
+      summary: Delete the setlist (the pieces stay)
+      responses:
+        '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /setlists/{setlistId}/entries:
+    parameters:
+      - $ref: '#/components/parameters/SetlistId'
+    post:
+      tags: [Setlists]
+      operationId: appendToSetlist
+      summary: Add pieces at the end
+      description: Needs no version, so pieces can be added from the library or the viewer at any time.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SetlistAppend' }
+      responses:
+        '200':
+          description: The setlist with the new entries
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Setlist' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
 
   /jobs/{jobId}:
@@ -498,6 +599,11 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    SetlistId:
+      name: setlistId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
     FileId:
       name: fileId
       in: path
@@ -750,6 +856,68 @@ components:
       required: [updated]
       properties:
         updated: { type: integer, format: int32, description: Pieces that actually changed }
+
+    SetlistSummary:
+      type: object
+      required: [id, name, entryCount, version, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        date: { type: string, format: date, description: Day of the gig or rehearsal }
+        entryCount: { type: integer, format: int32 }
+        version: { type: integer, format: int64 }
+        updatedAt: { type: string, format: date-time }
+
+    Setlist:
+      type: object
+      required: [id, name, entries, version, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        date: { type: string, format: date }
+        version: { type: integer, format: int64 }
+        updatedAt: { type: string, format: date-time }
+        entries:
+          type: array
+          items: { $ref: '#/components/schemas/SetlistEntry' }
+
+    SetlistEntry:
+      type: object
+      required: [id, piece]
+      properties:
+        id: { type: string, format: uuid }
+        piece: { $ref: '#/components/schemas/PieceSummary' }
+        notes: { type: string, description: 'Note for this performance, e.g. "nur 2 Strophen"' }
+
+    SetlistInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        date: { type: string, format: date }
+        entries:
+          description: The complete list of entries in order (PUT replaces it; omitted = none).
+          type: array
+          maxItems: 500
+          items: { $ref: '#/components/schemas/SetlistEntryInput' }
+
+    SetlistEntryInput:
+      type: object
+      required: [pieceId]
+      properties:
+        id: { type: string, format: uuid, description: Existing entry to keep (its notes travel with it) }
+        pieceId: { type: string, format: uuid }
+        notes: { type: string, maxLength: 500 }
+
+    SetlistAppend:
+      type: object
+      required: [pieceIds]
+      properties:
+        pieceIds:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items: { type: string, format: uuid }
 
     MetadataField:
       type: string

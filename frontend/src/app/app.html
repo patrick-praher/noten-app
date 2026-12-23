@@ -1,5 +1,9 @@
 <mat-toolbar class="toolbar">
   <a routerLink="/" class="brand"><mat-icon>library_music</mat-icon> Notenbank</a>
+  <nav class="nav">
+    <a mat-button routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Bibliothek</a>
+    <a mat-button routerLink="/setlists" routerLinkActive="active">Setlists</a>
+  </nav>
   <span class="spacer"></span>
   @if (auth.user(); as user) {
     @if (user.authEnabled) {

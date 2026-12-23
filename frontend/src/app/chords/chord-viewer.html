@@ -1,11 +1,13 @@
 @let p = playback();
 <header class="bar">
-  <a mat-icon-button [routerLink]="['/pieces', id()]" aria-label="Zurück zum Stück"><mat-icon>arrow_back</mat-icon></a>
+  <a mat-icon-button [routerLink]="play.active() ? play.backLink() : ['/pieces', id()]"
+     [attr.aria-label]="play.active() ? 'Zur Setlist' : 'Zurück zum Stück'"><mat-icon>arrow_back</mat-icon></a>
   <div class="title">
     <h1>{{ piece()?.title }}</h1>
     @if (piece()?.artists?.length) { <small>{{ piece()!.artists!.join(', ') }}</small> }
   </div>
   <span class="spacer"></span>
+  <app-setlist-bar />
 
   @if (p) {
     <div class="group" role="group" aria-label="Transponieren">
@@ -79,6 +81,7 @@
     @if (changed()) {
       <button mat-icon-button (click)="reset()" aria-label="Original wiederherstellen" matTooltip="Original"><mat-icon>restart_alt</mat-icon></button>
     }
+    <app-add-to-setlist [pieceIds]="[id()]" [iconOnly]="true" />
     <a mat-icon-button [routerLink]="['/pieces', id(), 'chords', 'edit']" aria-label="Text bearbeiten"><mat-icon>edit</mat-icon></a>
   }
 </header>

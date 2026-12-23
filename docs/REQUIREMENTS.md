@@ -236,7 +236,7 @@ Priority: **E** = essential (MVP), **A** = advanced.
 | `POST /pieces/{id}/extract` | run extraction again in the background (202 + job) |
 | `GET/PUT /pieces/{id}/settings` | per-user view settings (transpose, capo, crop…) |
 | `GET /facets` | values + counts for filters (artists, genres, years, tags) |
-| `GET/POST /setlists`, `GET/PUT/DELETE /setlists/{id}` | setlists |
+| `GET/POST /setlists`, `GET/PUT/DELETE /setlists/{id}`, `POST /setlists/{id}/entries` | setlists (PUT replaces name, date and the ordered entries; append needs no version) |
 | `GET /chords/{name}?tuning=standard` | chord diagram voicings |
 | `GET /jobs/{id}` | async job status |
 

@@ -22,6 +22,8 @@ import { DEFAULT_PIECE_VIEW, PieceView, PieceViewStore, Preferences } from '../s
 import { AddToSetlist } from '../setlists/add-to-setlist';
 import { SetlistBar } from '../setlists/setlist-bar';
 import { SetlistPlay } from '../setlists/setlist-play';
+import { Metronome } from '../shared/metronome';
+import { MetronomeIndicator, MetronomePanel } from '../shared/metronome-panel';
 
 const PAGE_GAP = 4;
 const MENU_HIDE_MS = 3000;
@@ -34,8 +36,9 @@ const MENU_HIDE_MS = 3000;
   selector: 'app-sheet-viewer',
   imports: [
     RouterLink, MatButtonModule, MatButtonToggleModule, MatIconModule, MatProgressSpinnerModule,
-    MatSliderModule, MatSlideToggleModule, SetlistBar, AddToSetlist,
+    MatSliderModule, MatSlideToggleModule, SetlistBar, AddToSetlist, MetronomePanel, MetronomeIndicator,
   ],
+  providers: [Metronome],
   templateUrl: './sheet-viewer.html',
   styleUrl: './sheet-viewer.scss',
   host: {
@@ -77,6 +80,8 @@ export class SheetViewer {
   readonly error = signal<string | null>(null);
   readonly menuVisible = signal(true);
   readonly settingsOpen = signal(false);
+  readonly metronomeOpen = signal(false);
+  readonly metronome = inject(Metronome);
   readonly learning = signal<Action | null>(null);
   readonly edgeHint = signal<string | null>(null);
   readonly isFullscreen = signal(!!document.fullscreenElement);
@@ -163,6 +168,7 @@ export class SheetViewer {
       this.pieceView.set(view);
       this.pieceViewId = id;
       this.piece.set(piece);
+      this.metronome.usePiece(piece);
       if (!piece.files.length) {
         this.error.set($localize`Dieses Stück hat keine Notendatei.`);
         return;
@@ -313,12 +319,19 @@ export class SheetViewer {
   scheduleMenuHide(): void {
     clearTimeout(this.menuTimer);
     this.menuTimer = setTimeout(() => {
-      if (!this.settingsOpen()) this.menuVisible.set(false);
+      if (!this.settingsOpen() && !this.metronomeOpen()) this.menuVisible.set(false);
     }, MENU_HIDE_MS);
+  }
+
+  toggleMetronome(): void {
+    this.metronomeOpen.update((v) => !v);
+    if (this.metronomeOpen()) this.settingsOpen.set(false);
+    else this.scheduleMenuHide();
   }
 
   toggleSettings(): void {
     this.settingsOpen.update((v) => !v);
+    if (this.settingsOpen()) this.metronomeOpen.set(false);
     this.learning.set(null);
     if (!this.settingsOpen()) this.scheduleMenuHide();
   }

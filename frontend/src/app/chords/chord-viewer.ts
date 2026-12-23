@@ -22,6 +22,8 @@ import { AddToSetlist } from '../setlists/add-to-setlist';
 import { SetlistBar } from '../setlists/setlist-bar';
 import { SetlistPlay } from '../setlists/setlist-play';
 import { beatsOf } from './strum';
+import { Metronome } from '../shared/metronome';
+import { MetronomeIndicator, MetronomePanel } from '../shared/metronome-panel';
 
 const FONT_SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.35, 1.5, 1.7, 1.9, 2.2];
 const COLUMN_GAP = 48;
@@ -32,7 +34,9 @@ const COLUMN_GAP = 48;
   imports: [
     RouterLink, MatButtonModule, MatButtonToggleModule, MatIconModule, MatMenuModule, MatProgressBarModule,
     MatSnackBarModule, MatTooltipModule, SongView, ChordPanel, SetlistBar, AddToSetlist,
+    MetronomePanel, MetronomeIndicator,
   ],
+  providers: [Metronome],
   templateUrl: './chord-viewer.html',
   styleUrl: './chord-viewer.scss',
   host: {
@@ -56,6 +60,8 @@ export class ChordViewer {
   readonly entry = input<string>();
   readonly at = input<string>();
   readonly play = inject(SetlistPlay);
+  readonly metronome = inject(Metronome);
+  readonly metronomeOpen = signal(false);
 
   readonly piece = signal<Piece | undefined>(undefined);
   readonly source = signal<Song | undefined>(undefined);
@@ -127,7 +133,12 @@ export class ChordViewer {
         this.loaded = { id, view };
         this.local.set(view);
         this.piece.set(piece);
-        this.source.set(parseChordPro(sheet.source));
+        const song = parseChordPro(sheet.source);
+        this.source.set(song);
+        this.metronome.usePiece({
+          tempo: piece.tempo ?? (Number(song.meta['tempo']) || undefined),
+          timeSignature: piece.timeSignature ?? song.meta['time'],
+        });
         // coming back from the next piece of a setlist: start at the end of this one
         if (untracked(this.at) === 'end') setTimeout(() => this.scrollToEnd());
       },

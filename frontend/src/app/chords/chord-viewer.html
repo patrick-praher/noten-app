@@ -84,6 +84,8 @@
     @if (changed()) {
       <button mat-icon-button (click)="reset()" i18n-aria-label aria-label="Original wiederherstellen" i18n-matTooltip matTooltip="Original"><mat-icon>restart_alt</mat-icon></button>
     }
+    <button mat-icon-button (click)="metronomeOpen.set(!metronomeOpen())" [class.on]="metronome.running()" [attr.aria-pressed]="metronomeOpen()"
+            i18n-aria-label aria-label="Metronom" i18n-matTooltip matTooltip="Metronom"><mat-icon>av_timer</mat-icon></button>
     <app-add-to-setlist [pieceIds]="[id()]" [iconOnly]="true" />
     <a mat-icon-button [routerLink]="['/pieces', id(), 'chords', 'edit']" i18n-aria-label aria-label="Text bearbeiten"><mat-icon>edit</mat-icon></a>
   }
@@ -109,6 +111,11 @@
     <button mat-icon-button (click)="scroll(1)" i18n-aria-label aria-label="Weiter">
 <mat-icon>keyboard_arrow_down</mat-icon></button>
   </div>
+  @if (metronomeOpen()) {
+    <app-metronome-panel [piece]="piece()" (pieceChange)="piece.set($event)" (closed)="metronomeOpen.set(false)" />
+  } @else if (metronome.running()) {
+    <app-metronome-indicator (opened)="metronomeOpen.set(true)" />
+  }
 } @else {
   <mat-progress-bar mode="indeterminate" />
 }

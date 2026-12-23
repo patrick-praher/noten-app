@@ -41,6 +41,10 @@
       </mat-button-toggle-group>
       <app-setlist-bar />
       <app-add-to-setlist [pieceIds]="[id()]" [iconOnly]="true" />
+      <button mat-icon-button (click)="toggleMetronome()" [class.on]="metronome.running()" [attr.aria-pressed]="metronomeOpen()"
+              i18n-aria-label aria-label="Metronom" i18n-title title="Metronom">
+        <mat-icon>av_timer</mat-icon>
+      </button>
       <button mat-icon-button (click)="toggleSettings()" i18n-aria-label aria-label="Pedal & Einstellungen" i18n-title title="Pedal & Einstellungen">
         <mat-icon>settings_remote</mat-icon>
       </button>
@@ -62,6 +66,14 @@
         </mat-slider>
       </footer>
     }
+  }
+
+  @if (metronomeOpen()) {
+    <app-metronome-panel [piece]="piece()" (pieceChange)="piece.set($event)" (closed)="toggleMetronome()"
+                         (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()" />
+  } @else if (metronome.running()) {
+    <app-metronome-indicator [class.raised]="menuVisible() && pageCount() > 1" (opened)="toggleMetronome()"
+                             (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()" />
   }
 
   @if (settingsOpen()) {

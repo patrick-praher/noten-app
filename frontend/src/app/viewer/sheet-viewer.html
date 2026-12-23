@@ -31,7 +31,7 @@
         <span>{{ piece()?.title }}</span>
         <small>{{ (piece()?.artists ?? []).concat(piece()?.composers ?? []).join(', ') }}</small>
       </div>
-      <mat-button-toggle-group [value]="settings.mode()" (change)="setMode($event.value)"
+      <mat-button-toggle-group [value]="mode()" (change)="setMode($event.value)"
                                hideSingleSelectionIndicator aria-label="Ansicht">
         @for (m of modes; track m.value) {
           <mat-button-toggle [value]="m.value" [attr.aria-label]="m.label" [title]="m.label">
@@ -88,10 +88,16 @@
         </div>
       }
       <div class="row">
-        <mat-slide-toggle [checked]="settings.autoFullscreen()" (change)="settings.autoFullscreen.set($event.checked)">
+        <mat-slide-toggle [checked]="prefs.value().autoFullscreen" (change)="setAutoFullscreen($event.checked)">
           Beim Öffnen Vollbild
         </mat-slide-toggle>
         <button mat-button (click)="resetKeys()">Standardtasten</button>
+      </div>
+      <div class="row">
+        <span>Ansicht dieses Stücks: {{ modeLabel() }}</span>
+        @if (ownMode()) {
+          <button mat-button (click)="modeAsDefault()">Für alle Stücke verwenden</button>
+        }
       </div>
       <p class="hint">Tippen: linkes Drittel zurück, rechtes Drittel weiter, Mitte zeigt die Leiste. Wischen blättert ebenfalls.</p>
     </section>

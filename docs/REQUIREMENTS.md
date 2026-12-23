@@ -102,6 +102,7 @@ docs/           requirements, ADRs, user docs
 | **SheetFile** | id, piece, storage key, mime type, sha256, size, page count, page range (for songbooks), original filename |
 | **ChordSheet** | id, piece, ChordPro source text, original key, capo, tuning (default `E A D G B E`), preferred accidentals |
 | **PieceSettings** (per user) | transpose offset, capo, crop margins, rotation, display mode, zoom, scroll speed |
+| **UserPreferences** (per user) | defaults: display mode, full screen on open, chord font size, columns, chord diagrams (pedal keys stay on the device) |
 | **Setlist** | id, name, date, ordered entries (piece + optional per-entry transpose/notes) |
 | **Annotation** (advanced) | id, sheetFile, page, layer, vector data (JSON: strokes, text, stamps) |
 | **Bookmark / LinkPoint** (advanced) | id, sheetFile, page, region, label, target |
@@ -234,7 +235,8 @@ Priority: **E** = essential (MVP), **A** = advanced.
 | *(client-side)* | plain text → ChordPro conversion runs in the browser (`chords/convert.ts`) for a live preview |
 | `GET /pieces/{id}/metadata-suggestions`, `POST …/{sid}/accept`, `POST …/{sid}/reject` | extraction results; values ≥ 0.75 confidence fill empty fields on import |
 | `POST /pieces/{id}/extract` | run extraction again in the background (202 + job) |
-| `GET/PUT /pieces/{id}/settings` | per-user view settings (transpose, capo, crop…) |
+| `GET/PUT /pieces/{id}/settings` | per-user view settings (transpose, capo, strumming pattern, last page, display mode, font size) |
+| `GET/PUT /me/preferences` | per-user defaults for all pieces |
 | `GET /facets` | values + counts for filters (artists, genres, years, tags) |
 | `GET/POST /setlists`, `GET/PUT/DELETE /setlists/{id}`, `POST /setlists/{id}/entries` | setlists (PUT replaces name, date and the ordered entries; append needs no version) |
 | `GET /chords/{name}?tuning=standard` | chord diagram voicings |

@@ -18,6 +18,7 @@ import {
 import { PageSource } from './page-source';
 import { RenderCache } from './render-cache';
 import { ViewerSettings } from './viewer-settings';
+import { DEFAULT_PIECE_VIEW, PieceView, PieceViewStore, Preferences } from '../shared/view-settings';
 import { AddToSetlist } from '../setlists/add-to-setlist';
 import { SetlistBar } from '../setlists/setlist-bar';
 import { SetlistPlay } from '../setlists/setlist-play';
@@ -47,6 +48,14 @@ export class SheetViewer {
   private readonly api = inject(PiecesService);
   private readonly router = inject(Router);
   readonly settings = inject(ViewerSettings);
+  readonly prefs = inject(Preferences);
+  private readonly store = inject(PieceViewStore);
+  /** this user's settings for the open piece (server, #16) */
+  private readonly pieceView = signal<PieceView>(DEFAULT_PIECE_VIEW);
+  private pieceViewId?: string;
+  /** display mode of this piece, else the default */
+  readonly mode = computed(() => this.pieceView().displayMode ?? this.prefs.value().displayMode);
+  readonly ownMode = computed(() => this.pieceView().displayMode !== null && this.pieceView().displayMode !== this.prefs.value().displayMode);
 
   /** Route parameter */
   readonly id = input.required<string>();
@@ -101,7 +110,7 @@ export class SheetViewer {
 
   constructor() {
     // the click that opened the viewer still counts as user activation → fullscreen is allowed
-    if (this.settings.autoFullscreen()) this.enterFullscreen();
+    if (this.prefs.value().autoFullscreen) this.enterFullscreen();
     void this.requestWakeLock();
     this.scheduleMenuHide();
 
@@ -116,7 +125,7 @@ export class SheetViewer {
     });
     // display mode changed in the toolbar
     effect(() => {
-      this.settings.mode();
+      this.mode();
       untracked(() => this.applyLayout());
     });
 
@@ -127,6 +136,7 @@ export class SheetViewer {
     effect(() => observer.observe(this.stage().nativeElement));
 
     inject(DestroyRef).onDestroy(() => {
+      if (this.pieceViewId) this.store.flush(this.pieceViewId);
       observer.disconnect();
       clearTimeout(this.menuTimer);
       clearTimeout(this.hintTimer);
@@ -143,7 +153,11 @@ export class SheetViewer {
     this.loading.set(true);
     this.error.set(null);
     try {
-      const piece = await firstValueFrom(this.api.getPiece({ pieceId: id }));
+      if (this.pieceViewId) this.store.flush(this.pieceViewId);
+      this.pieceViewId = undefined;
+      const [piece, view] = await Promise.all([firstValueFrom(this.api.getPiece({ pieceId: id })), this.store.load(id)]);
+      this.pieceView.set(view);
+      this.pieceViewId = id;
       this.piece.set(piece);
       if (!piece.files.length) {
         this.error.set('Dieses Stück hat keine Notendatei.');
@@ -154,7 +168,7 @@ export class SheetViewer {
       this.cache = new RenderCache(this.source);
       this.pageCount.set(this.source.count);
       // in a setlist a piece starts at the top, or at its end when coming back from the next one
-      this.first.set(this.at() === 'end' ? this.source.count - 1 : this.setlist() ? 0 : this.settings.lastPage(id));
+      this.first.set(this.at() === 'end' ? this.source.count - 1 : this.setlist() ? 0 : Math.min(view.lastPage, this.source.count - 1));
       this.applyLayout();
     } catch (e) {
       console.error(e);
@@ -171,7 +185,7 @@ export class SheetViewer {
     const width = el.clientWidth;
     const height = el.clientHeight;
     if (!width || !height) return;
-    const layout = resolveLayout(this.settings.mode(), width, height);
+    const layout = resolveLayout(this.mode(), width, height);
     this.layout.set(layout);
     this.first.set(alignToView(this.first(), this.pageCount(), layout));
     const n = layout.pagesPerView;
@@ -204,7 +218,7 @@ export class SheetViewer {
     const stage = this.stage().nativeElement;
     if (scroll === 'top') stage.scrollTop = 0;
     if (scroll === 'bottom') stage.scrollTop = stage.scrollHeight;
-    this.settings.saveLastPage(this.id(), pages[0]);
+    this.updatePieceView({ lastPage: pages[0] });
     cache.prefetch(neighbourViews(this.first(), this.pageCount(), this.layout()).flat());
   }
 
@@ -304,9 +318,32 @@ export class SheetViewer {
     if (!this.settingsOpen()) this.scheduleMenuHide();
   }
 
+  /** Display mode of this piece; "Für alle Stücke" makes it the default */
   setMode(mode: DisplayMode): void {
-    this.settings.mode.set(mode);
+    this.updatePieceView({ displayMode: mode });
     this.scheduleMenuHide();
+  }
+
+  modeLabel(): string {
+    return this.modes.find((m) => m.value === this.mode())?.label ?? '';
+  }
+
+  modeAsDefault(): void {
+    this.prefs.update({ displayMode: this.mode() });
+    this.updatePieceView({ displayMode: null });
+  }
+
+  setAutoFullscreen(on: boolean): void {
+    this.prefs.update({ autoFullscreen: on });
+  }
+
+  private updatePieceView(patch: Partial<PieceView>): void {
+    const id = this.pieceViewId;
+    if (!id) return;
+    const next = { ...this.pieceView(), ...patch };
+    if (next.lastPage === this.pieceView().lastPage && next.displayMode === this.pieceView().displayMode) return;
+    this.pieceView.set(next);
+    this.store.save(id, next);
   }
 
   removeKey(action: Action, key: string): void {

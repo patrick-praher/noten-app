@@ -32,6 +32,10 @@ tags:
       directly; the others wait until the user accepts or rejects them.
   - name: Jobs
     description: Background work such as metadata extraction
+  - name: Settings
+    description: |
+      How a user views pieces: settings per piece (transposition, capo, last page, display mode …)
+      and defaults for all pieces. Pedal key bindings stay on the device.
   - name: Setlists
     description: Ordered lists of pieces for a gig, rehearsal or service, played one after another
   - name: Auth
@@ -219,6 +223,65 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Job' }
         '404': { $ref: '#/components/responses/NotFound' }
+
+  /pieces/{pieceId}/settings:
+    parameters:
+      - $ref: '#/components/parameters/PieceId'
+    get:
+      tags: [Settings]
+      operationId: getPieceSettings
+      summary: The user's view settings for this piece (all empty when never saved)
+      responses:
+        '200':
+          description: Settings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PieceSettings' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Settings]
+      operationId: savePieceSettings
+      summary: Replace the user's view settings for this piece (last write wins)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PieceSettings' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PieceSettings' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /me/preferences:
+    get:
+      tags: [Settings]
+      operationId: getPreferences
+      summary: Defaults for viewing pieces (all empty when never saved)
+      responses:
+        '200':
+          description: Preferences
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserPreferences' }
+    put:
+      tags: [Settings]
+      operationId: savePreferences
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserPreferences' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserPreferences' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /setlists:
     get:
@@ -856,6 +919,36 @@ components:
       required: [updated]
       properties:
         updated: { type: integer, format: int32, description: Pieces that actually changed }
+
+    DisplayMode:
+      description: 'Sheet music layout: auto (portrait 1 page, landscape 2), one page, two pages, page width'
+      type: string
+      enum: [auto, single, double, width]
+
+    PieceSettings:
+      description: Missing values mean "use the default".
+      type: object
+      properties:
+        transpose: { type: integer, format: int32, minimum: -11, maximum: 11, description: Semitones (chord sheets) }
+        capo: { type: integer, format: int32, minimum: 0, maximum: 11, description: Capo fret; empty = as written in the song }
+        accidentals: { type: string, enum: [auto, sharp, flat] }
+        strum: { type: string, maxLength: 64, description: 'Strumming pattern; missing = the song''s own; empty string = none' }
+        lastPage: { type: integer, format: int32, minimum: 0, description: First page shown when the piece was left (0-based) }
+        displayMode: { $ref: '#/components/schemas/DisplayMode' }
+        fontSize: { type: number, format: float, minimum: 0.5, maximum: 4, description: Chord sheet text size in rem }
+        updatedAt: { type: string, format: date-time, readOnly: true, description: Empty when never saved }
+
+    UserPreferences:
+      description: Defaults for all pieces. Missing values mean "built-in default".
+      type: object
+      properties:
+        displayMode: { $ref: '#/components/schemas/DisplayMode' }
+        autoFullscreen: { type: boolean }
+        chordFontSize: { type: number, format: float, minimum: 0.5, maximum: 4 }
+        chordColumns: { type: integer, format: int32, minimum: 1, maximum: 2 }
+        diagrams: { type: string, enum: ['off', guitar, piano] }
+        largeDiagrams: { type: boolean }
+        updatedAt: { type: string, format: date-time, readOnly: true, description: Empty when never saved }
 
     SetlistSummary:
       type: object

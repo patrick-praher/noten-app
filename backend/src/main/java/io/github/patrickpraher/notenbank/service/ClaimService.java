@@ -46,6 +46,16 @@ public class ClaimService {
                 .setParameter("from", from).setParameter("to", newOwner).executeUpdate();
         int pieces = em.createNativeQuery("update piece set owner = :to where owner = :from")
                 .setParameter("from", from).setParameter("to", newOwner).executeUpdate();
+        // view settings come along unless the user already has their own
+        em.createNativeQuery("""
+                update piece_settings l set owner = :to where l.owner = :from
+                and not exists (select 1 from piece_settings t where t.owner = :to and t.piece_id = l.piece_id)""")
+                .setParameter("from", from).setParameter("to", newOwner).executeUpdate();
+        em.createNativeQuery("delete from piece_settings where owner = :from").setParameter("from", from).executeUpdate();
+        em.createNativeQuery("""
+                update user_preferences set owner = :to where owner = :from
+                and not exists (select 1 from user_preferences t where t.owner = :to)""")
+                .setParameter("from", from).setParameter("to", newOwner).executeUpdate();
         em.createNativeQuery("update setlist set owner = :to where owner = :from")
                 .setParameter("from", from).setParameter("to", newOwner).executeUpdate();
         em.clear();

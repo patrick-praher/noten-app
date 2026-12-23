@@ -19,6 +19,11 @@ Self-hosted sheet music and guitar chord/tab reader, optimised for Android table
 - **Offline**: switch on *Offline verfügbar* for a piece or a whole setlist before the gig. Its
   sheets, chord texts and settings are kept on the device, so it plays without internet. Page
   positions, favourites and plays are sent once the network is back.
+- **Backup**: *Sicherung herunterladen* in the settings menu saves the whole library (sheets,
+  metadata, chord texts, settings, annotations, setlists, saved searches) as one ZIP;
+  *Sicherung einspielen* adds such a ZIP to a library, skipping pieces that are already there.
+  The ZIP holds `notenbank-export.json` (schema `LibraryExport` in `api/openapi.yaml`) and
+  the files as `files/<sha256>`.
 
 ## Tech stack
 

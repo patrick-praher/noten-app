@@ -43,9 +43,10 @@ export function isSkipped(parts: RangedPart[], page: number): boolean {
 /** Message for the first problem, or undefined if the parts can be submitted. */
 export function problem(parts: RangedPart[]): string | undefined {
   const included = parts.filter((p) => p.include);
-  if (!included.length) return 'Mindestens ein Stück auswählen';
+  if (!included.length) return $localize`Mindestens ein Stück auswählen`;
   const untitled = included.find((p) => !p.title.trim());
-  return untitled ? `Titel für Seite ${untitled.firstPage} fehlt` : undefined;
+  return untitled ? $localize`Titel für Seite ${untitled.firstPage}:page: fehlt`
+ : undefined;
 }
 
 export function toRequest(parts: RangedPart[]): SplitPart[] {

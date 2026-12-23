@@ -1,18 +1,18 @@
 @if (piece(); as p) {
   <form #form="ngForm" class="page" (ngSubmit)="save(form)">
     <header class="head">
-      <button mat-icon-button type="button" routerLink="/" aria-label="Zurück"><mat-icon>arrow_back</mat-icon></button>
+      <button mat-icon-button type="button" routerLink="/" i18n-aria-label aria-label="Zurück"><mat-icon>arrow_back</mat-icon></button>
       <h1>{{ p.title }}</h1>
       <span class="spacer"></span>
-      <button mat-icon-button type="button" (click)="remove()" aria-label="Löschen"><mat-icon>delete</mat-icon></button>
+      <button mat-icon-button type="button" (click)="remove()" i18n-aria-label aria-label="Löschen"><mat-icon>delete</mat-icon></button>
       @if (p.type === 'CHORD_SHEET') {
-        <a mat-stroked-button [routerLink]="['/pieces', p.id, 'chords', 'edit']"><mat-icon>edit_note</mat-icon> Text</a>
-        <a mat-stroked-button [routerLink]="['/pieces', p.id, 'chords']"><mat-icon>play_arrow</mat-icon> Spielen</a>
+        <a mat-stroked-button [routerLink]="['/pieces', p.id, 'chords', 'edit']"><mat-icon>edit_note</mat-icon> <ng-container i18n>Text</ng-container></a>
+        <a mat-stroked-button [routerLink]="['/pieces', p.id, 'chords']"><mat-icon>play_arrow</mat-icon> <ng-container i18n>Spielen</ng-container></a>
       } @else if (p.files.length) {
-        <a mat-stroked-button [routerLink]="['/pieces', p.id, 'play']"><mat-icon>play_arrow</mat-icon> Spielen</a>
+        <a mat-stroked-button [routerLink]="['/pieces', p.id, 'play']"><mat-icon>play_arrow</mat-icon> <ng-container i18n>Spielen</ng-container></a>
       }
       <button mat-flat-button type="submit" [disabled]="saving() || form.invalid || form.pristine">
-        <mat-icon>save</mat-icon> Speichern
+        <mat-icon>save</mat-icon> <ng-container i18n>Speichern</ng-container>
       </button>
     </header>
     @if (saving()) { <mat-progress-bar mode="indeterminate" /> }
@@ -27,15 +27,15 @@
           </a>
           @if (canSplit(f)) {
             <a mat-stroked-button class="split" [routerLink]="['/pieces', p.id, 'split', f.id]">
-              <mat-icon>call_split</mat-icon> Aufteilen
+              <mat-icon>call_split</mat-icon> <ng-container i18n>Aufteilen</ng-container>
             </a>
           }
         } @empty {
-          <p class="hint">Keine Datei</p>
+          <p class="hint" i18n>Keine Datei</p>
         }
         @if (p.files.length || p.type === 'CHORD_SHEET') {
           <button mat-stroked-button type="button" class="analyse" (click)="reanalyse(form)" [disabled]="analysing()">
-            <mat-icon>auto_fix_high</mat-icon> {{ analysing() ? 'Analysiere …' : 'Neu analysieren' }}
+            <mat-icon>auto_fix_high</mat-icon> @if (analysing()) { <ng-container i18n>Analysiere …</ng-container> } @else { <ng-container i18n>Neu analysieren</ng-container> }
           </button>
         }
       </aside>
@@ -43,9 +43,9 @@
       <div class="fields">
         @let visible = visibleSuggestions();
         @if (visible.shown.length || visible.hidden || autoApplied()) {
-            <section class="suggestions span2" aria-label="Vorschläge">
+            <section class="suggestions span2" i18n-aria-label aria-label="Vorschläge">
               @if (visible.shown.length || visible.hidden) {
-                <h2>Vorschläge aus der Datei</h2>
+                <h2 i18n>Vorschläge aus der Datei</h2>
                 <ul>
                   @for (s of visible.shown; track s.id) {
                     <li>
@@ -53,93 +53,93 @@
                       <span class="value">{{ s.value }}</span>
                       <span class="source">{{ sourceLabels[s.source] }} · {{ percent(s.confidence) }}</span>
                       <button mat-icon-button type="button" (click)="accept(s, form)"
-                              [attr.aria-label]="fieldLabels[s.field] + ' ' + s.value + ' übernehmen'"><mat-icon>check</mat-icon></button>
+                              [attr.aria-label]="acceptLabel(s)"><mat-icon>check</mat-icon></button>
                       <button mat-icon-button type="button" (click)="reject(s)"
-                              [attr.aria-label]="fieldLabels[s.field] + ' ' + s.value + ' verwerfen'"><mat-icon>close</mat-icon></button>
+                              [attr.aria-label]="rejectLabel(s)"><mat-icon>close</mat-icon></button>
                     </li>
                   }
                 </ul>
                 @if (visible.hidden) {
                   <button mat-button type="button" class="more" (click)="showWeak.set(true)">
-                    {{ visible.hidden }} {{ visible.hidden === 1 ? 'weiterer unsicherer Vorschlag' : 'weitere unsichere Vorschläge' }}
+                    <ng-container i18n>{visible.hidden, plural, =1 {1 weiterer unsicherer Vorschlag} other {{{ visible.hidden }} weitere unsichere Vorschläge}}</ng-container>
                   </button>
                 }
               }
               @if (autoApplied()) {
-                <p class="auto"><mat-icon inline>auto_fix_high</mat-icon> Automatisch ausgefüllt: {{ autoApplied() }}</p>
+                <p class="auto"><mat-icon inline>auto_fix_high</mat-icon> <ng-container i18n>Automatisch ausgefüllt: {{ autoApplied() }}</ng-container></p>
               }
             </section>
         }
         <mat-form-field appearance="outline" class="span2">
-          <mat-label>Titel</mat-label>
+          <mat-label i18n>Titel</mat-label>
           <input matInput name="title" [(ngModel)]="draft.title" required maxlength="300" />
           @if (violations()['title']) { <mat-error>{{ violations()['title'] }}</mat-error> }
         </mat-form-field>
         <mat-form-field appearance="outline" class="span2">
-          <mat-label>Untertitel</mat-label>
+          <mat-label i18n>Untertitel</mat-label>
           <input matInput name="subtitle" [(ngModel)]="draft.subtitle" maxlength="300" />
         </mat-form-field>
 
         <mat-form-field appearance="outline">
-          <mat-label>Art</mat-label>
+          <mat-label i18n>Art</mat-label>
           <mat-select name="type" [(ngModel)]="draft.type">
             @for (t of types; track t) { <mat-option [value]="t">{{ typeLabels[t] }}</mat-option> }
           </mat-select>
         </mat-form-field>
         <mat-form-field appearance="outline">
-          <mat-label>Instrumente</mat-label>
+          <mat-label i18n>Instrumente</mat-label>
           <mat-select name="instruments" [(ngModel)]="draft.instruments" multiple>
             @for (i of instruments; track i) { <mat-option [value]="i">{{ instrumentLabels[i] }}</mat-option> }
           </mat-select>
         </mat-form-field>
 
-        <app-chips-field class="span2" label="Künstler / Interpreten" [(values)]="draft.artists!" [suggestions]="suggestions().people" (valuesChange)="form.form.markAsDirty()" />
-        <app-chips-field label="Komponisten" [(values)]="draft.composers!" [suggestions]="suggestions().people" (valuesChange)="form.form.markAsDirty()" />
-        <app-chips-field label="Texter" [(values)]="draft.lyricists!" [suggestions]="suggestions().people" (valuesChange)="form.form.markAsDirty()" />
-        <app-chips-field label="Arrangeure" [(values)]="draft.arrangers!" [suggestions]="suggestions().people" (valuesChange)="form.form.markAsDirty()" />
-        <app-chips-field label="Genres" [(values)]="draft.genres!" [suggestions]="suggestions().genres" (valuesChange)="form.form.markAsDirty()" />
-        <app-chips-field class="span2" label="Tags" [(values)]="draft.tags!" [suggestions]="suggestions().tags" (valuesChange)="form.form.markAsDirty()" />
+        <app-chips-field class="span2" i18n-label label="Künstler / Interpreten" [(values)]="draft.artists!" [suggestions]="suggestions().people" (valuesChange)="form.form.markAsDirty()" />
+        <app-chips-field i18n-label label="Komponisten" [(values)]="draft.composers!" [suggestions]="suggestions().people" (valuesChange)="form.form.markAsDirty()" />
+        <app-chips-field i18n-label label="Texter" [(values)]="draft.lyricists!" [suggestions]="suggestions().people" (valuesChange)="form.form.markAsDirty()" />
+        <app-chips-field i18n-label label="Arrangeure" [(values)]="draft.arrangers!" [suggestions]="suggestions().people" (valuesChange)="form.form.markAsDirty()" />
+        <app-chips-field i18n-label label="Genres" [(values)]="draft.genres!" [suggestions]="suggestions().genres" (valuesChange)="form.form.markAsDirty()" />
+        <app-chips-field class="span2" i18n-label label="Tags" [(values)]="draft.tags!" [suggestions]="suggestions().tags" (valuesChange)="form.form.markAsDirty()" />
 
         <mat-form-field appearance="outline">
-          <mat-label>Jahr</mat-label>
+          <mat-label i18n>Jahr</mat-label>
           <input matInput name="year" type="number" inputmode="numeric" [(ngModel)]="draft.year" min="1000" max="2999" #year="ngModel" />
-          @if (year.errors?.['min'] || year.errors?.['max']) { <mat-error>Jahr zwischen 1000 und 2999</mat-error> }
+          @if (year.errors?.['min'] || year.errors?.['max']) { <mat-error i18n>Jahr zwischen 1000 und 2999</mat-error> }
           @else if (violations()['year']) { <mat-error>{{ violations()['year'] }}</mat-error> }
         </mat-form-field>
         <mat-form-field appearance="outline">
-          <mat-label>Tonart</mat-label>
+          <mat-label i18n>Tonart</mat-label>
           <mat-select name="key" [(ngModel)]="draft.key">
             <mat-option [value]="undefined">–</mat-option>
             @for (k of keys; track k) { <mat-option [value]="k">{{ k }}</mat-option> }
           </mat-select>
         </mat-form-field>
         <mat-form-field appearance="outline">
-          <mat-label>Tempo (BPM)</mat-label>
+          <mat-label i18n>Tempo (BPM)</mat-label>
           <input matInput name="tempo" type="number" inputmode="numeric" [(ngModel)]="draft.tempo" min="20" max="400" #tempo="ngModel" />
-          @if (tempo.errors?.['min'] || tempo.errors?.['max']) { <mat-error>20 bis 400 Schläge pro Minute</mat-error> }
+          @if (tempo.errors?.['min'] || tempo.errors?.['max']) { <mat-error i18n>20 bis 400 Schläge pro Minute</mat-error> }
         </mat-form-field>
         <mat-form-field appearance="outline">
-          <mat-label>Taktart</mat-label>
+          <mat-label i18n>Taktart</mat-label>
           <input matInput name="timeSignature" [(ngModel)]="draft.timeSignature" pattern="\d{1,2}/\d{1,2}" placeholder="4/4" #time="ngModel" />
-          @if (time.errors?.['pattern']) { <mat-error>Wie 4/4 oder 6/8</mat-error> }
+          @if (time.errors?.['pattern']) { <mat-error i18n>Wie 4/4 oder 6/8</mat-error> }
         </mat-form-field>
         <mat-form-field appearance="outline">
-          <mat-label>Schwierigkeit (1–5)</mat-label>
+          <mat-label i18n>Schwierigkeit (1–5)</mat-label>
           <mat-select name="difficulty" [(ngModel)]="draft.difficulty">
             <mat-option [value]="undefined">–</mat-option>
             @for (d of [1, 2, 3, 4, 5]; track d) { <mat-option [value]="d">{{ d }}</mat-option> }
           </mat-select>
         </mat-form-field>
         <mat-form-field appearance="outline">
-          <mat-label>Sprache</mat-label>
-          <input matInput name="language" [(ngModel)]="draft.language" placeholder="de, en…" maxlength="35" />
+          <mat-label i18n>Sprache</mat-label>
+          <input matInput name="language" [(ngModel)]="draft.language" i18n-placeholder placeholder="de, en…" maxlength="35" />
         </mat-form-field>
         <mat-form-field appearance="outline" class="span2">
-          <mat-label>Quelle / Ausgabe</mat-label>
+          <mat-label i18n>Quelle / Ausgabe</mat-label>
           <input matInput name="source" [(ngModel)]="draft.source" maxlength="300" />
         </mat-form-field>
         <mat-form-field appearance="outline" class="span2">
-          <mat-label>Notizen</mat-label>
+          <mat-label i18n>Notizen</mat-label>
           <textarea matInput name="notes" [(ngModel)]="draft.notes" rows="4" maxlength="10000"></textarea>
         </mat-form-field>
       </div>

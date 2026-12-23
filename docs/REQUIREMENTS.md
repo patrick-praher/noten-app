@@ -82,7 +82,11 @@ docs/           requirements, ADRs, user docs
   display mode, screen wake lock (`navigator.wakeLock`), offline cache for pinned
   pieces/setlists (advanced).
 - Target device: Android tablet 10–13", Chrome, portrait and landscape. Secondary: desktop browser.
-- Tests: Vitest/Jest unit tests, Playwright E2E (incl. tablet viewport emulation).
+- Tests: Vitest unit tests; Playwright E2E on the production build at tablet sizes (installable,
+  offline app shell, languages, touch targets ≥ 48 px) and Lighthouse CI (accessibility 100,
+  best practices ≥ 90), both against recorded API answers.
+- i18n: Angular `$localize`, German source texts, English loaded at runtime (one build, switch
+  in the app); CI fails on untranslated texts.
 
 ### 3.4 Build, CI, deployment
 

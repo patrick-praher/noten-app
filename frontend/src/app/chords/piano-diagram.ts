@@ -66,5 +66,6 @@ export class PianoDiagram {
     return { width: v.octaves * 7 * WHITE_W + 1, whites, blacks, dots };
   });
 
-  readonly ariaLabel = computed(() => `Klavier ${this.name()}: ${this.voicing().names.join(' ')}`);
+  readonly ariaLabel = computed(() => $localize`Klavier ${this.name()}:chord:: ${this.voicing().names.join(' ')}:notes:`
+);
 }

@@ -91,6 +91,7 @@ export class GuitarDiagram {
   readonly ariaLabel = computed(() => {
     const v = this.voicing();
     const frets = v.frets.map((f) => (f < 0 ? 'x' : f === 0 ? '0' : String(f + v.baseFret - 1))).join(' ');
-    return `Griffbild ${this.name()}: ${frets}`;
+    return $localize`Griffbild ${this.name()}:chord:: ${frets}:frets:`;
+
   });
 }

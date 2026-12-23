@@ -10,10 +10,10 @@ import { StrumView } from './strum-view';
     @for (section of song().sections; track $index) {
       <section class="section" [class]="'section ' + (section.type ? 'type-' + section.type : '')">
         @if (section.label || section.strum) {
-          <h3 class="label">
+          <h2 class="label">
             {{ section.label }}
             @if (section.strum) { <app-strum-view class="strum" [text]="section.strum" [beats]="beats()" [compact]="true" /> }
-          </h3>
+          </h2>
         }
         @for (line of section.lines; track $index) {
           @switch (line.kind) {

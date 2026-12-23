@@ -36,6 +36,9 @@ const LONG_PRESS_MS = 500;
   host: { '(document:keydown)': 'onKey($event)' },
 })
 export class SplitFile {
+  readonly magnifyLabel = (page: number) => $localize`Seite ${page}:page: groß anzeigen`;
+  readonly includeLabel = (n: number) => $localize`Stück ${n}:part: übernehmen`;
+  readonly pageLabel = (page: number) => $localize`Seite ${page}:page:`;
   private readonly piecesApi = inject(PiecesService);
   private readonly filesApi = inject(FilesService);
   private readonly router = inject(Router);
@@ -109,14 +112,14 @@ export class SplitFile {
       next: async (p) => {
         const f = p.files.find((x) => x.id === fileId);
         if (!f || f.mimeType !== 'application/pdf') {
-          this.fail('Nur PDF-Dateien können aufgeteilt werden');
+          this.fail($localize`Nur PDF-Dateien können aufgeteilt werden`);
           return;
         }
         try {
           this.task = await openPdf(fileUrl(p.id, f.id));
           this.doc = await this.task.promise;
         } catch {
-          this.fail('Die PDF konnte nicht geladen werden');
+          this.fail($localize`Die PDF konnte nicht geladen werden`);
           return;
         }
         // the page tiles appear with the piece – only once the document can render them
@@ -131,11 +134,18 @@ export class SplitFile {
           if (s.length > 1) this.applySuggestions();
         });
       },
-      error: () => this.fail('Stück nicht gefunden'),
+      error: () => this.fail($localize`Stück nicht gefunden`),
     });
   }
 
+  tileLabel(page: number): string {
+    const n = this.starts().get(page);
+    if (n) return $localize`Seite ${page}:page:, Beginn von Stück ${n}:part:`;
+    return this.skipped()(page) ? $localize`Seite ${page}:page:, wird nicht übernommen` : $localize`Seite ${page}:page:`;
+  }
+
   toggle(page: number): void {
+
     this.drafts.update((d) => toggleStart(d, page, this.from()));
   }
 
@@ -279,12 +289,12 @@ export class SplitFile {
       splitRequest: { parts: toRequest(this.parts()), keepOriginal: this.keepOriginal() },
     }).subscribe({
       next: (created) => {
-        this.snack.open(`${created.length} ${created.length === 1 ? 'Stück' : 'Stücke'} erstellt`, undefined, { duration: 3000 });
+        this.snack.open(created.length === 1 ? $localize`1 Stück erstellt` : $localize`${created.length}:count: Stücke erstellt`, undefined, { duration: 3000 });
         this.router.navigate(['/']);
       },
       error: (e: HttpErrorResponse) => {
         this.busy.set(false);
-        this.snack.open(`Fehler: ${(e.error as Problem | undefined)?.detail ?? e.message}`, 'OK', { duration: 8000 });
+        this.snack.open($localize`Fehler: ${(e.error as Problem | undefined)?.detail ?? e.message}:detail:`, 'OK', { duration: 8000 });
       },
     });
   }

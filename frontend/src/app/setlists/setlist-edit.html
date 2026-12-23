@@ -1,21 +1,21 @@
 @let s = setlist();
 <section class="page">
   <header class="head">
-    <a mat-icon-button routerLink="/setlists" aria-label="Zu den Setlists"><mat-icon>arrow_back</mat-icon></a>
+    <a mat-icon-button routerLink="/setlists" i18n-aria-label aria-label="Zu den Setlists"><mat-icon>arrow_back</mat-icon></a>
     @if (s) {
       <mat-form-field appearance="outline" class="name" subscriptSizing="dynamic">
-        <mat-label>Name</mat-label>
+        <mat-label i18n>Name</mat-label>
         <input matInput maxlength="200" [ngModel]="s.name" (change)="rename($any($event.target).value)" />
       </mat-form-field>
       <mat-form-field appearance="outline" class="date" subscriptSizing="dynamic">
-        <mat-label>Datum</mat-label>
+        <mat-label i18n>Datum</mat-label>
         <input matInput type="date" [ngModel]="s.date ?? ''" (change)="setDate($any($event.target).value)" />
       </mat-form-field>
       <span class="spacer"></span>
-      <button mat-flat-button type="button" (click)="start()" [disabled]="!s.entries.length"><mat-icon>play_arrow</mat-icon> Spielen</button>
-      <button mat-icon-button type="button" [matMenuTriggerFor]="more" aria-label="Weitere Aktionen"><mat-icon>more_vert</mat-icon></button>
+      <button mat-flat-button type="button" (click)="start()" [disabled]="!s.entries.length"><mat-icon>play_arrow</mat-icon> <ng-container i18n>Spielen</ng-container></button>
+      <button mat-icon-button type="button" [matMenuTriggerFor]="more" i18n-aria-label aria-label="Weitere Aktionen"><mat-icon>more_vert</mat-icon></button>
       <mat-menu #more="matMenu">
-        <button mat-menu-item (click)="delete()"><mat-icon>delete</mat-icon> Setlist löschen</button>
+        <button mat-menu-item (click)="delete()"><mat-icon>delete</mat-icon> <ng-container i18n>Setlist löschen</ng-container></button>
       </mat-menu>
     }
   </header>
@@ -23,19 +23,19 @@
 
   @if (s) {
     <p class="summary">
-      {{ s.entries.length === 1 ? '1 Stück' : s.entries.length + ' Stücke' }}@if (dayLabel()) { · {{ dayLabel() }} }
+      <ng-container i18n>{s.entries.length, plural, =1 {1 Stück} other {{{ s.entries.length }} Stücke}}</ng-container>@if (dayLabel()) { · {{ dayLabel() }} }
     </p>
 
-    <ol class="entries" cdkDropList (cdkDropListDropped)="drop($event)" aria-label="Stücke der Setlist">
+    <ol class="entries" cdkDropList (cdkDropListDropped)="drop($event)" i18n-aria-label aria-label="Stücke der Setlist">
       @for (e of s.entries; track e.id; let i = $index; let last = $last) {
         <li class="entry" cdkDrag cdkDragLockAxis="y" [cdkDragData]="e">
           <div class="placeholder" *cdkDragPlaceholder></div>
-          <button mat-icon-button type="button" class="handle" cdkDragHandle aria-label="Verschieben (ziehen), Pfeiltasten: eine Stelle"
+          <button mat-icon-button type="button" class="handle" cdkDragHandle i18n-aria-label aria-label="Verschieben (ziehen), Pfeiltasten: eine Stelle"
                   (keydown.arrowUp)="$event.preventDefault(); move(i, -1)" (keydown.arrowDown)="$event.preventDefault(); move(i, 1)">
             <mat-icon>drag_indicator</mat-icon>
           </button>
           <span class="no">{{ i + 1 }}</span>
-          <button type="button" class="piece" (click)="start(i)" [attr.aria-label]="e.piece.title + ' spielen (ab hier)'">
+          <button type="button" class="piece" (click)="start(i)" [attr.aria-label]="playFromLabel(e.piece.title)">
             <mat-icon>{{ e.piece.type === chordSheet ? 'queue_music' : 'description' }}</mat-icon>
             <span class="text">
               <span class="title">{{ e.piece.title }}</span>
@@ -43,27 +43,28 @@
             </span>
           </button>
           <mat-form-field appearance="outline" class="notes" subscriptSizing="dynamic">
-            <input matInput maxlength="500" placeholder="Notiz" [attr.aria-label]="'Notiz zu ' + e.piece.title"
+            <input matInput maxlength="500" i18n-placeholder placeholder="Notiz" [attr.aria-label]="noteLabel(e.piece.title)"
                    [ngModel]="e.notes ?? ''" (change)="setNotes(i, $any($event.target).value)" />
           </mat-form-field>
-          <button mat-icon-button type="button" [matMenuTriggerFor]="entryMenu" [attr.aria-label]="'Aktionen für ' + e.piece.title">
+          <button mat-icon-button type="button" [matMenuTriggerFor]="entryMenu" [attr.aria-label]="actionsLabel(e.piece.title)">
             <mat-icon>more_vert</mat-icon>
           </button>
           <mat-menu #entryMenu="matMenu">
-            <button mat-menu-item (click)="move(i, -1)" [disabled]="i === 0"><mat-icon>arrow_upward</mat-icon> Nach oben</button>
-            <button mat-menu-item (click)="move(i, 1)" [disabled]="last"><mat-icon>arrow_downward</mat-icon> Nach unten</button>
-            <a mat-menu-item [routerLink]="['/pieces', e.piece.id]"><mat-icon>edit</mat-icon> Stück bearbeiten</a>
-            <button mat-menu-item (click)="remove(i)"><mat-icon>remove_circle_outline</mat-icon> Aus Setlist entfernen</button>
+            <button mat-menu-item (click)="move(i, -1)" [disabled]="i === 0"><mat-icon>arrow_upward</mat-icon> <ng-container i18n>Nach oben</ng-container></button>
+            <button mat-menu-item (click)="move(i, 1)" [disabled]="last"><mat-icon>arrow_downward</mat-icon> <ng-container i18n>Nach unten</ng-container></button>
+            <a mat-menu-item [routerLink]="['/pieces', e.piece.id]"><mat-icon>edit</mat-icon> <ng-container i18n>Stück bearbeiten</ng-container></a>
+            <button mat-menu-item (click)="remove(i)"><mat-icon>remove_circle_outline</mat-icon> <ng-container i18n>Aus Setlist entfernen</ng-container></button>
           </mat-menu>
         </li>
       } @empty {
-        <li class="empty">Noch leer – füge unten Stücke hinzu oder wähle sie in der Bibliothek aus („Zur Setlist“).</li>
+        <li class="empty" i18n>Noch leer – füge unten Stücke hinzu oder wähle sie in der Bibliothek aus („Zur Setlist“).</li>
       }
     </ol>
 
     <mat-form-field appearance="outline" class="add" subscriptSizing="dynamic">
       <mat-icon matPrefix>playlist_add</mat-icon>
-      <mat-label>Stück hinzufügen</mat-label>
+      <mat-label i18n>Stück hinzufügen</mat-label>
+
       <input matInput [matAutocomplete]="auto" [ngModel]="search()" (ngModelChange)="onSearch($event)" (focus)="searchOpened()"
              autocomplete="off" />
       <mat-autocomplete #auto="matAutocomplete" (optionSelected)="add($event)" [displayWith]="pieceLabel">

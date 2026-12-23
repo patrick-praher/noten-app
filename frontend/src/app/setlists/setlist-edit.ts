@@ -46,6 +46,9 @@ export function toInput(s: Setlist): SetlistInput {
   styleUrl: './setlist-edit.scss',
 })
 export class SetlistEdit {
+  readonly playFromLabel = (title: string) => $localize`${title}:title: spielen (ab hier)`;
+  readonly noteLabel = (title: string) => $localize`Notiz zu ${title}:title:`;
+  readonly actionsLabel = (title: string) => $localize`Aktionen für ${title}:title:`;
   private readonly api = inject(SetlistsService);
   private readonly pieces = inject(PiecesService);
   private readonly router = inject(Router);
@@ -81,7 +84,7 @@ export class SetlistEdit {
     this.api.getSetlist({ setlistId: id }).subscribe({
       next: (s) => this.setlist.set(s),
       error: (e: HttpErrorResponse) => {
-        this.snack.open(e.status === 404 ? 'Diese Setlist gibt es nicht (mehr)' : 'Die Setlist konnte nicht geladen werden',
+        this.snack.open(e.status === 404 ? $localize`Diese Setlist gibt es nicht (mehr)` : $localize`Die Setlist konnte nicht geladen werden`,
           'OK', { duration: 5000 });
         void this.router.navigate(['/setlists']);
       },
@@ -130,7 +133,7 @@ export class SetlistEdit {
     const removed = s?.entries[index];
     if (!s || !removed) return;
     this.change((cur) => ({ ...cur, entries: cur.entries.filter((_, i) => i !== index) }));
-    this.snack.open(`„${removed.piece.title}“ entfernt`, 'Rückgängig', { duration: 5000 }).onAction().subscribe(() =>
+    this.snack.open($localize`„${removed.piece.title}:title:“ entfernt`, $localize`Rückgängig`, { duration: 5000 }).onAction().subscribe(() =>
       this.change((cur) => {
         const entries = [...cur.entries];
         entries.splice(Math.min(index, entries.length), 0, removed);
@@ -193,7 +196,7 @@ export class SetlistEdit {
 
   private failed(e: unknown): void {
     const conflict = e instanceof HttpErrorResponse && e.status === 409;
-    this.snack.open(conflict ? 'Die Setlist wurde anderswo geändert – neu geladen' : 'Änderung nicht gespeichert – neu geladen',
+    this.snack.open(conflict ? $localize`Die Setlist wurde anderswo geändert – neu geladen` : $localize`Änderung nicht gespeichert – neu geladen`,
       'OK', { duration: 5000 });
     this.load(this.id());
   }
@@ -213,7 +216,8 @@ export class SetlistEdit {
     await firstValueFrom(this.api.deleteSetlist({ setlistId: s.id }));
     this.play.forget();
     void this.router.navigate(['/setlists']);
-    this.snack.open(`„${s.name}“ gelöscht`, 'Rückgängig', { duration: 8000 }).onAction().subscribe(async () => {
+    this.snack.open($localize`„${s.name}:name:“ gelöscht`, $localize`Rückgängig`,
+ { duration: 8000 }).onAction().subscribe(async () => {
       const restored = await firstValueFrom(this.api.createSetlist({ setlistInput: { ...toInput(s), entries: toInput(s).entries!.map(({ pieceId, notes }) => ({ pieceId, notes })) } }));
       void this.router.navigate(['/setlists', restored.id]);
     });

@@ -1,12 +1,12 @@
 import { MetadataField, MetadataSuggestion, MetadataSuggestionStatusEnum as Status, PieceInput, SuggestionSource } from '../api';
 
 export const FIELD_LABELS: Record<MetadataField, string> = {
-  TITLE: 'Titel', SUBTITLE: 'Untertitel', ARTIST: 'Künstler', COMPOSER: 'Komponist', ARRANGER: 'Arrangeur',
-  LYRICIST: 'Texter', YEAR: 'Jahr', KEY: 'Tonart', TEMPO: 'Tempo', TIME_SIGNATURE: 'Taktart', GENRE: 'Genre', TAG: 'Tag',
+  TITLE: $localize`Titel`, SUBTITLE: $localize`Untertitel`, ARTIST: $localize`Künstler`, COMPOSER: $localize`Komponist`, ARRANGER: $localize`Arrangeur`,
+  LYRICIST: $localize`Texter`, YEAR: $localize`Jahr`, KEY: $localize`Tonart`, TEMPO: $localize`Tempo`, TIME_SIGNATURE: $localize`Taktart`, GENRE: $localize`Genre`, TAG: $localize`Tag`,
 };
 
 export const SOURCE_LABELS: Record<SuggestionSource, string> = {
-  PDF_INFO: 'PDF-Eigenschaften', FILENAME: 'Dateiname', TEXT_LAYER: 'Text auf Seite 1', CHORDPRO: 'Akkordtext',
+  PDF_INFO: $localize`PDF-Eigenschaften`, FILENAME: $localize`Dateiname`, TEXT_LAYER: $localize`Text auf Seite 1`, CHORDPRO: $localize`Akkordtext`,
 };
 
 type ListKey = 'artists' | 'composers' | 'arrangers' | 'lyricists' | 'genres' | 'tags';
@@ -63,7 +63,7 @@ export function markAccepted(all: MetadataSuggestion[], accepted: MetadataSugges
 
 /** "Titel „Für Elise“, Komponist „Ludwig van Beethoven“" for the values filled in on import */
 export function autoAppliedSummary(all: MetadataSuggestion[]): string {
-  return all.filter((s) => s.autoApplied).map((s) => `${FIELD_LABELS[s.field]} „${s.value}“`).join(', ');
+  return all.filter((s) => s.autoApplied).map((s) => $localize`${FIELD_LABELS[s.field]}:field: „${s.value}:value:“`).join(', ');
 }
 
 /** Below this, suggestions are tucked away behind "n weitere": usually alternative readings of a file name */

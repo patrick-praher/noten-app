@@ -9,6 +9,8 @@ Self-hosted sheet music and guitar chord/tab reader, optimised for Android table
 - **Guitar chord sheets/tabs** (ChordPro): transpose, capo, chord diagrams for standard tuning.
 - **Metadata** (artist, composer, year, genre, key, …), extracted automatically where possible,
   used for faceted search.
+- **Installable app** (PWA): add it to the Android home screen from Chrome's menu, it opens
+  in full screen and starts without network; German and English.
 
 ## Tech stack
 

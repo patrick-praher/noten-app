@@ -4,7 +4,9 @@ import { MatIcon } from '@angular/material/icon';
 import { parseStrum, Stroke } from './strum';
 
 const SYMBOL: Record<Stroke, string> = { D: '↓', U: '↑', d: '↓', u: '↑', x: '×', '-': '' };
-const SPOKEN: Record<Stroke, string> = { D: 'ab', U: 'auf', d: 'leise ab', u: 'leise auf', x: 'gedämpft', '-': 'Pause' };
+const SPOKEN: Record<Stroke, string> = {
+  D: $localize`ab`, U: $localize`auf`, d: $localize`leise ab`, u: $localize`leise auf`, x: $localize`gedämpft`, '-': $localize`Pause`,
+};
 
 /**
  * A strumming pattern as arrows with the counting below. "Abspielen" runs through it at the
@@ -26,7 +28,7 @@ const SPOKEN: Record<Stroke, string> = { D: 'ab', U: 'auf', d: 'leise ab', u: 'l
         }
       </div>
       @if (!compact()) {
-        <button mat-icon-button type="button" (click)="toggle()" [attr.aria-label]="playing() ? 'Anhalten' : 'Abspielen'"
+        <button mat-icon-button type="button" (click)="toggle()" [attr.aria-label]="playing() ? stopLabel : playLabel"
                 [attr.aria-pressed]="playing()">
           <mat-icon>{{ playing() ? 'stop' : 'play_arrow' }}</mat-icon>
         </button>
@@ -62,7 +64,10 @@ export class StrumView {
   readonly pattern = computed(() => parseStrum(this.text(), this.beats()));
   readonly playing = signal(false);
   readonly active = signal(-1);
-  readonly spoken = computed(() => 'Schlagmuster: ' + (this.pattern()?.strokes.map((s) => SPOKEN[s]).join(', ') ?? ''));
+  readonly stopLabel = $localize`Anhalten`;
+  readonly playLabel = $localize`Abspielen`;
+  readonly spoken = computed(() => $localize`Schlagmuster` + ': ' + (this.pattern()
+?.strokes.map((s) => SPOKEN[s]).join(', ') ?? ''));
 
   private timer?: ReturnType<typeof setInterval>;
   private audio?: AudioContext;

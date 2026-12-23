@@ -1,4 +1,5 @@
-import { ApplicationConfig, inject, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { ApplicationConfig, inject, isDevMode, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { provideServiceWorker } from '@angular/service-worker';
 import { MatIconRegistry } from '@angular/material/icon';
 import { provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
 import { authInterceptor } from './auth/auth.interceptor';
@@ -15,6 +16,8 @@ export const appConfig: ApplicationConfig = {
       withInterceptors([authInterceptor])),
     provideApi(API_BASE),
     provideRouter(routes, withComponentInputBinding()),
+    // app shell offline and installable; registered once the app is idle so it does not slow the start
+    provideServiceWorker('ngsw-worker.js', { enabled: !isDevMode(), registrationStrategy: 'registerWhenStable:30000' }),
     // index.html loads the Material Symbols font
     provideAppInitializer(() => {
       inject(MatIconRegistry).setDefaultFontSetClass('material-symbols-outlined');

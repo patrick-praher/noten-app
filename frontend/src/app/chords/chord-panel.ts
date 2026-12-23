@@ -22,15 +22,15 @@ export type Instrument = 'guitar' | 'piano';
   imports: [MatButton, MatIcon, MatMenu, MatMenuItem, MatMenuTrigger, GuitarDiagram, PianoDiagram, StrumView],
   template: `
     <div class="strum-box">
-      <span class="caption">Schlagmuster</span>
+      <span class="caption" i18n>Schlagmuster</span>
       <div class="strum-row">
         @if (strum()) { <app-strum-view [text]="strum()" [beats]="beats()" [tempo]="tempo()" /> }
-        <button mat-button type="button" [matMenuTriggerFor]="strumMenu">{{ strum() ? 'Ändern' : 'Wählen' }}</button>
+        <button mat-button type="button" [matMenuTriggerFor]="strumMenu">@if (strum()) { <ng-container i18n>Ändern</ng-container> } @else { <ng-container i18n>Wählen</ng-container> }</button>
       </div>
       <mat-menu #strumMenu="matMenu">
         @if (songStrum(); as s) {
           <button mat-menu-item (click)="strumChange.emit(null)">
-            @if (strum() === s) { <mat-icon>check</mat-icon> } Laut Lied <code>{{ s }}</code>
+            @if (strum() === s) { <mat-icon>check</mat-icon> } <ng-container i18n>Laut Lied</ng-container> <code>{{ s }}</code>
           </button>
         }
         @for (p of presets(); track p.pattern) {
@@ -39,20 +39,20 @@ export type Instrument = 'guitar' | 'piano';
           </button>
         }
         <button mat-menu-item (click)="strumChange.emit('')">
-          @if (!strum()) { <mat-icon>check</mat-icon> } Keines
+          @if (!strum()) { <mat-icon>check</mat-icon> } <ng-container i18n>Keines</ng-container>
         </button>
       </mat-menu>
     </div>
 
     <div class="chords">
       @if (capo()) {
-        <p class="note" [title]="instrument() === 'guitar' ? 'Griffe mit Capo ' + capo() : 'Klingende Akkorde, ohne Capo'">
-          @if (instrument() === 'guitar') { Capo {{ capo() }} } @else { klingend }
+        <p class="note" [title]="noteTitle()">
+          @if (instrument() === 'guitar') { Capo {{ capo() }} } @else { <ng-container i18n>klingend</ng-container> }
         </p>
       }
       @for (item of items(); track item.name) {
         <button type="button" class="chord" (click)="next(item.name, item.count)" [disabled]="item.count < 2"
-                [attr.aria-label]="item.name + (item.count > 1 ? ', nächste Variante' : '')">
+                [attr.aria-label]="item.count > 1 ? nextVariant(item.name) : item.name">
           <span class="name">{{ item.name }}</span>
           @if (item.guitar) {
             <app-guitar-diagram [voicing]="item.guitar" [name]="item.name" />
@@ -64,7 +64,8 @@ export type Instrument = 'guitar' | 'piano';
           <span class="sub">{{ item.caption }}</span>
         </button>
       } @empty {
-        <p class="note">Keine Akkorde im Lied</p>
+        <p class="note" i18n>Keine Akkorde im Lied</p>
+
       }
     </div>
   `,
@@ -147,7 +148,16 @@ export class ChordPanel {
     });
   });
 
+  noteTitle(): string {
+    return this.instrument() === 'guitar' ? $localize`Griffe mit Capo ${this.capo()}:capo:` : $localize`Klingende Akkorde, ohne Capo`;
+  }
+
+  nextVariant(name: string): string {
+    return $localize`${name}:chord:, nächste Variante`;
+  }
+
   next(name: string, count: number): void {
+
     if (count < 2) return;
     this.chosen.update((c) => ({ ...c, [name]: ((c[name] ?? 0) + 1) % count }));
   }

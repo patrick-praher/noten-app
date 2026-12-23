@@ -17,7 +17,11 @@ html {
       density: 0,
     )
   );
+  // tablet: every touch target at least 48 px (NFR-2); toggles default to 40 px
+  @include mat.button-toggle-overrides((height: 48px));
 }
+
+.mat-button-toggle { min-width: 48px; }
 
 body {
   // Default the application to a light color theme. This can be changed to

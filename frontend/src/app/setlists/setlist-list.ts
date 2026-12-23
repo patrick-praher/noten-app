@@ -22,7 +22,7 @@ import { SetlistPlay } from './setlist-play';
       <header class="head">
         <h1>Setlists</h1>
         <span class="spacer"></span>
-        <button mat-flat-button type="button" (click)="create()"><mat-icon>add</mat-icon> Neue Setlist</button>
+        <button mat-flat-button type="button" (click)="create()"><mat-icon>add</mat-icon> <ng-container i18n>Neue Setlist</ng-container></button>
       </header>
       @if (loading()) { <mat-progress-bar mode="indeterminate" /> }
       <ul class="list">
@@ -32,15 +32,15 @@ import { SetlistPlay } from './setlist-play';
               <mat-icon>queue_music</mat-icon>
               <span class="text">
                 <span class="name">{{ s.name }}</span>
-                <small>{{ day(s.date) }}{{ s.date ? ' · ' : '' }}{{ s.entryCount === 1 ? '1 Stück' : s.entryCount + ' Stücke' }}</small>
+                <small>{{ day(s.date) }}{{ s.date ? ' · ' : '' }}<ng-container i18n>{s.entryCount, plural, =1 {1 Stück} other {{{ s.entryCount }} Stücke}}</ng-container></small>
               </span>
             </a>
             <button mat-icon-button type="button" (click)="playAll(s)" [disabled]="!s.entryCount"
-                    [attr.aria-label]="s.name + ' spielen'"><mat-icon>play_arrow</mat-icon></button>
+                    [attr.aria-label]="playLabel(s.name)"><mat-icon>play_arrow</mat-icon></button>
           </li>
         } @empty {
           @if (!loading()) {
-            <li class="empty">
+            <li class="empty" i18n>
               Noch keine Setlists. Lege eine an oder wähle in der Bibliothek Stücke aus und füge sie mit „Zur Setlist“ hinzu.
             </li>
           }
@@ -64,6 +64,7 @@ import { SetlistPlay } from './setlist-play';
   `,
 })
 export class SetlistList {
+  readonly playLabel = (name: string) => $localize`${name}:name: spielen`;
   private readonly api = inject(SetlistsService);
   private readonly dialog = inject(MatDialog);
   private readonly router = inject(Router);
@@ -82,7 +83,8 @@ export class SetlistList {
       },
       error: () => {
         this.loading.set(false);
-        this.snack.open('Die Setlists konnten nicht geladen werden', 'OK', { duration: 5000 });
+        this.snack.open($localize`Die Setlists konnten nicht geladen werden`,
+ 'OK', { duration: 5000 });
       },
     });
   }

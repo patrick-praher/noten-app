@@ -12,8 +12,8 @@
     <div class="center message">
       <mat-icon>error_outline</mat-icon>
       <p>{{ message }}</p>
-      <button mat-flat-button (click)="edit()">Stück bearbeiten</button>
-      <a mat-button routerLink="/">Zur Bibliothek</a>
+      <button mat-flat-button (click)="edit()" i18n>Stück bearbeiten</button>
+      <a mat-button routerLink="/" i18n>Zur Bibliothek</a>
     </div>
   }
   @if (edgeHint(); as text) {
@@ -21,36 +21,36 @@
   }
 
   @if (!menuVisible() && pageCount()) {
-    <div class="page-badge">{{ pageLabel() }}@if (play.active() && atLastView()) {@if (play.next(); as next) { · weiter: {{ next.title }} } @else { · Ende der Setlist }}</div>
+    <div class="page-badge">{{ pageLabel() }}@if (play.active() && atLastView()) {@if (play.next(); as next) { · <ng-container i18n>weiter: {{ next.title }}</ng-container> } @else { · <ng-container i18n>Ende der Setlist</ng-container> }}</div>
   }
 
   @if (menuVisible()) {
     <header class="bar top" (pointerdown)="keepMenu()" (pointerup)="scheduleMenuHide()">
-      <a mat-icon-button [routerLink]="play.backLink()" [attr.aria-label]="play.active() ? 'Zur Setlist' : 'Zur Bibliothek'"><mat-icon>arrow_back</mat-icon></a>
+      <a mat-icon-button [routerLink]="play.backLink()" [attr.aria-label]="play.active() ? toSetlist : toLibrary"><mat-icon>arrow_back</mat-icon></a>
       <div class="title">
         <span>{{ piece()?.title }}</span>
         <small>{{ (piece()?.artists ?? []).concat(piece()?.composers ?? []).join(', ') }}</small>
       </div>
       <mat-button-toggle-group [value]="mode()" (change)="setMode($event.value)"
-                               hideSingleSelectionIndicator aria-label="Ansicht">
+                               hideSingleSelectionIndicator i18n-aria-label aria-label="Ansicht">
         @for (m of modes; track m.value) {
-          <mat-button-toggle [value]="m.value" [attr.aria-label]="m.label" [title]="m.label">
+          <mat-button-toggle [value]="m.value" [aria-label]="m.label" [title]="m.label">
             <mat-icon>{{ m.icon }}</mat-icon>
           </mat-button-toggle>
         }
       </mat-button-toggle-group>
       <app-setlist-bar />
       <app-add-to-setlist [pieceIds]="[id()]" [iconOnly]="true" />
-      <button mat-icon-button (click)="toggleSettings()" aria-label="Pedal & Einstellungen" title="Pedal & Einstellungen">
+      <button mat-icon-button (click)="toggleSettings()" i18n-aria-label aria-label="Pedal & Einstellungen" i18n-title title="Pedal & Einstellungen">
         <mat-icon>settings_remote</mat-icon>
       </button>
-      <button mat-icon-button (click)="edit()" aria-label="Metadaten bearbeiten" title="Metadaten bearbeiten">
+      <button mat-icon-button (click)="edit()" i18n-aria-label aria-label="Metadaten bearbeiten" i18n-title title="Metadaten bearbeiten">
         <mat-icon>edit</mat-icon>
       </button>
       @if (!isFullscreen()) {
-        <button mat-icon-button (click)="toggleFullscreen()" aria-label="Vollbild" title="Vollbild"><mat-icon>fullscreen</mat-icon></button>
+        <button mat-icon-button (click)="toggleFullscreen()" i18n-aria-label aria-label="Vollbild" i18n-title title="Vollbild"><mat-icon>fullscreen</mat-icon></button>
       } @else {
-        <button mat-icon-button (click)="toggleFullscreen()" aria-label="Vollbild beenden" title="Vollbild beenden"><mat-icon>fullscreen_exit</mat-icon></button>
+        <button mat-icon-button (click)="toggleFullscreen()" i18n-aria-label aria-label="Vollbild beenden" i18n-title title="Vollbild beenden"><mat-icon>fullscreen_exit</mat-icon></button>
       }
     </header>
 
@@ -58,7 +58,7 @@
       <footer class="bar bottom" (pointerdown)="keepMenu()" (pointerup)="scheduleMenuHide()">
         <span class="page-label">{{ pageLabel() }}</span>
         <mat-slider class="slider" min="1" [max]="pageCount()" step="1" discrete>
-          <input matSliderThumb [value]="visible()[0] + 1" (valueChange)="goTo($event - 1)" aria-label="Seite" />
+          <input matSliderThumb [value]="visible()[0] + 1" (valueChange)="goTo($event - 1)" i18n-aria-label aria-label="Seite" />
         </mat-slider>
       </footer>
     }
@@ -67,39 +67,40 @@
   @if (settingsOpen()) {
     <section class="settings" (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()">
       <header>
-        <h2>Pedal &amp; Bedienung</h2>
-        <button mat-icon-button (click)="toggleSettings()" aria-label="Schließen"><mat-icon>close</mat-icon></button>
+        <h2 i18n>Pedal &amp; Bedienung</h2>
+        <button mat-icon-button (click)="toggleSettings()" i18n-aria-label aria-label="Schließen"><mat-icon>close</mat-icon></button>
       </header>
-      <p class="hint">Bluetooth-Pedale arbeiten wie eine Tastatur. Tippe auf „Taste lernen“ und drücke dann das Pedal.</p>
+      <p class="hint" i18n>Bluetooth-Pedale arbeiten wie eine Tastatur. Tippe auf „Taste lernen“ und drücke dann das Pedal.</p>
 
       @for (a of actions; track a) {
         <div class="key-row">
-          <strong>{{ a === 'next' ? 'Weiter' : 'Zurück' }}</strong>
+          <strong>@if (a === 'next') { <ng-container i18n>Weiter</ng-container> } @else { <ng-container i18n>Zurück</ng-container> }</strong>
           <div class="keys">
             @for (k of keysFor(a); track k) {
-              <button mat-stroked-button class="key" iconPositionEnd (click)="removeKey(a, k)" [attr.aria-label]="'Taste ' + keyLabel(k) + ' entfernen'">
+              <button mat-stroked-button class="key" iconPositionEnd (click)="removeKey(a, k)" [attr.aria-label]="removeKeyLabel(k)">
                 {{ keyLabel(k) }} <mat-icon>close</mat-icon>
               </button>
             }
           </div>
           <button mat-flat-button (click)="learning.set(a)" [disabled]="learning() !== null">
-            {{ learning() === a ? 'Pedal drücken…' : 'Taste lernen' }}
+            @if (learning() === a) { <ng-container i18n>Pedal drücken…</ng-container> } @else { <ng-container i18n>Taste lernen</ng-container> }
           </button>
         </div>
       }
       <div class="row">
         <mat-slide-toggle [checked]="prefs.value().autoFullscreen" (change)="setAutoFullscreen($event.checked)">
-          Beim Öffnen Vollbild
+          <ng-container i18n>Beim Öffnen Vollbild</ng-container>
         </mat-slide-toggle>
-        <button mat-button (click)="resetKeys()">Standardtasten</button>
+        <button mat-button (click)="resetKeys()" i18n>Standardtasten</button>
       </div>
       <div class="row">
-        <span>Ansicht dieses Stücks: {{ modeLabel() }}</span>
+        <span i18n>Ansicht dieses Stücks: {{ modeLabel() }}</span>
         @if (ownMode()) {
-          <button mat-button (click)="modeAsDefault()">Für alle Stücke verwenden</button>
+          <button mat-button (click)="modeAsDefault()" i18n>Für alle Stücke verwenden</button>
         }
       </div>
-      <p class="hint">Tippen: linkes Drittel zurück, rechtes Drittel weiter, Mitte zeigt die Leiste. Wischen blättert ebenfalls.</p>
+      <p class="hint" i18n>Tippen:
+ linkes Drittel zurück, rechtes Drittel weiter, Mitte zeigt die Leiste. Wischen blättert ebenfalls.</p>
     </section>
   }
 </div>

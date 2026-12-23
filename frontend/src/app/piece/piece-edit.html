@@ -4,6 +4,7 @@
       <button mat-icon-button type="button" routerLink="/" i18n-aria-label aria-label="Zurück"><mat-icon>arrow_back</mat-icon></button>
       <h1>{{ p.title }}</h1>
       <span class="spacer"></span>
+      <app-offline-toggle [piece]="p" />
       <button mat-icon-button type="button" (click)="remove()" i18n-aria-label aria-label="Löschen"><mat-icon>delete</mat-icon></button>
       @if (p.type === 'CHORD_SHEET') {
         <a mat-stroked-button [routerLink]="['/pieces', p.id, 'chords', 'edit']"><mat-icon>edit_note</mat-icon> <ng-container i18n>Text</ng-container></a>

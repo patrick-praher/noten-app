@@ -12,6 +12,7 @@
         <input matInput type="date" [ngModel]="s.date ?? ''" (change)="setDate($any($event.target).value)" />
       </mat-form-field>
       <span class="spacer"></span>
+      <app-offline-toggle [setlist]="s" />
       <button mat-flat-button type="button" (click)="start()" [disabled]="!s.entries.length"><mat-icon>play_arrow</mat-icon> <ng-container i18n>Spielen</ng-container></button>
       <button mat-icon-button type="button" [matMenuTriggerFor]="more" i18n-aria-label aria-label="Weitere Aktionen"><mat-icon>more_vert</mat-icon></button>
       <mat-menu #more="matMenu">

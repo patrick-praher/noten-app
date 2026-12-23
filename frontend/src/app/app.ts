@@ -6,6 +6,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { filter, take } from 'rxjs';
+import { OfflineStore } from './shared/offline';
 import { Auth } from './auth/auth';
 import { AppUpdate } from './shared/app-update';
 import { currentLanguage, Language, LANGUAGES, switchLanguage } from './shared/language';
@@ -18,6 +19,9 @@ import { currentLanguage, Language, LANGUAGES, switchLanguage } from './shared/l
 })
 export class App {
   readonly auth = inject(Auth);
+  /** started here: sends what waited offline and refreshes the offline copies (#28) */
+  readonly offline = inject(OfflineStore);
+  readonly offlineHint = () => $localize`Ohne Internet: offline verfügbare Stücke und Setlists gehen weiter, Änderungen der Ansicht werden später übertragen.`;
   private readonly snack = inject(MatSnackBar);
   readonly languages = LANGUAGES;
   readonly language = currentLanguage();

@@ -80,3 +80,7 @@
   align-items: center; justify-content: center; box-shadow: 0 0 0 1px var(--mat-sys-outline-variant);
   img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
   mat-icon { font-size: 40px; width: 40px; height: 40px; color: var(--mat-sys-outline); } }
+
+.title .pinned { font-size: 16px; width: 16px; height: 16px; vertical-align: -3px; color: var(--mat-sys-primary); }
+.offline-note { display: flex; align-items: center; gap: 8px; margin: 8px 0; padding: 8px 12px; border-radius: 12px;
+  background: var(--mat-sys-tertiary-container); color: var(--mat-sys-on-tertiary-container); }

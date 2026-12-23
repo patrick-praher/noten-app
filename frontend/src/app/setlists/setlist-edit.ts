@@ -1,3 +1,5 @@
+import { OfflineToggle } from '../shared/offline-toggle';
+import { OfflineStore } from '../shared/offline';
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDragPlaceholder, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -40,7 +42,7 @@ export function toInput(s: Setlist): SetlistInput {
   imports: [
     FormsModule, RouterLink, CdkDropList, CdkDrag, CdkDragHandle, CdkDragPlaceholder,
     MatAutocomplete, MatAutocompleteTrigger, MatOption, MatButton, MatIconButton, MatFormField, MatLabel, MatPrefix,
-    MatIcon, MatInput, MatMenu, MatMenuItem, MatMenuTrigger, MatProgressBar,
+    MatIcon, MatInput, MatMenu, MatMenuItem, MatMenuTrigger, MatProgressBar, OfflineToggle,
   ],
   templateUrl: './setlist-edit.html',
   styleUrl: './setlist-edit.scss',
@@ -54,6 +56,7 @@ export class SetlistEdit {
   private readonly router = inject(Router);
   private readonly snack = inject(MatSnackBar);
   private readonly play = inject(SetlistPlay);
+  private readonly offline = inject(OfflineStore);
 
   /** Route parameter */
   readonly id = input.required<string>();
@@ -186,6 +189,8 @@ export class SetlistEdit {
     this.enqueue(async () => {
       const saved = await firstValueFrom(this.api.appendToSetlist({ setlistId: id, setlistAppend: { pieceIds: [piece.id] } }));
       this.setlist.set(saved);
+      // a setlist kept offline gets the new piece too
+      if (this.offline.isSetlistPinned(id)) void this.offline.pinSetlist(saved).catch(() => undefined);
     });
   }
 

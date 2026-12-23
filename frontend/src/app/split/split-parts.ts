@@ -21,25 +21,23 @@ export function withRanges(parts: DraftPart[], from: number, to: number): Ranged
 
 /**
  * Tapping a page starts a new part there, tapping a start again merges it into the previous
- * part. The first page always starts a part.
+ * part – or, for the first part, leaves its pages out (a cover, a table of contents).
  */
 export function toggleStart(parts: DraftPart[], page: number, from: number): DraftPart[] {
-  if (page <= from) return parts;
+  if (page < from) return parts;
   return parts.some((p) => p.firstPage === page)
     ? parts.filter((p) => p.firstPage !== page)
     : [...parts, { firstPage: page, title: '', include: true }];
 }
 
-/**
- * Parts from the PDF bookmarks. Pages before the first bookmark (cover, contents) become a part
- * that is not taken over by default.
- */
-export function fromSuggestions(suggestions: SplitPart[], from: number, frontTitle: string): DraftPart[] {
-  const parts: DraftPart[] = suggestions.map((s) => ({ firstPage: s.firstPage, title: s.title, include: true }));
-  if (!parts.some((p) => p.firstPage === from)) {
-    parts.push({ firstPage: from, title: frontTitle, include: false });
-  }
-  return parts;
+/** Parts from the PDF bookmarks. Pages before the first bookmark (cover, contents) are left out. */
+export function fromSuggestions(suggestions: SplitPart[]): DraftPart[] {
+  return suggestions.map((s) => ({ firstPage: s.firstPage, title: s.title, include: true }));
+}
+
+/** Pages before the first part are not taken over. */
+export function isSkipped(parts: RangedPart[], page: number): boolean {
+  return !parts.length || page < parts[0].firstPage;
 }
 
 /** Message for the first problem, or undefined if the parts can be submitted. */

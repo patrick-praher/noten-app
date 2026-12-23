@@ -27,17 +27,18 @@
       </div>
       <div class="grid" [style.--tile.px]="tileWidth()">
         @for (page of pages(); track page) {
-          <div class="tile" [class.start]="starts().has(page)">
+          <div class="tile" [class.start]="starts().has(page)" [class.skipped]="skipped()(page)">
             <button type="button" class="hit" [id]="'page-' + page"
                     [attr.aria-pressed]="starts().has(page)" (click)="onTileClick(page)"
                     (pointerdown)="onTileDown($event, page)" (pointermove)="onTileMove($event)"
                     (pointerup)="cancelPress()" (pointercancel)="cancelPress()" (pointerleave)="cancelPress()"
                     (contextmenu)="$event.preventDefault()"
-                    [attr.aria-label]="'Seite ' + page + (starts().has(page) ? ', Beginn von Stück ' + starts().get(page) : '')">
+                    [attr.aria-label]="'Seite ' + page + (starts().has(page) ? ', Beginn von Stück ' + starts().get(page) : skipped()(page) ? ', wird nicht übernommen' : '')">
               <canvas #thumb [attr.data-page]="page" width="132" height="171"></canvas>
             </button>
             <span class="number">{{ page }}</span>
             @if (starts().get(page); as n) { <span class="badge">{{ n }}</span> }
+            @else if (skipped()(page)) { <span class="skip">nicht übernommen</span> }
             <button type="button" class="magnify" (click)="open(page)" [attr.aria-label]="'Seite ' + page + ' groß anzeigen'">
               <mat-icon>zoom_in</mat-icon>
             </button>
@@ -78,9 +79,10 @@
       <button mat-icon-button type="button" (click)="close()" aria-label="Schließen"><mat-icon>close</mat-icon></button>
       <span class="large-title">Seite {{ page }} von {{ to() }}
         @if (starts().get(page); as n) { · <span class="badge">{{ n }}</span> Beginn von Stück {{ n }} }
+        @else if (skipped()(page)) { · wird nicht übernommen }
       </span>
       <span class="spacer"></span>
-      <mat-checkbox [checked]="starts().has(page)" [disabled]="page === from()" (change)="toggle(page)">
+      <mat-checkbox [checked]="starts().has(page)" (change)="toggle(page)">
         Neues Stück beginnt hier
       </mat-checkbox>
     </div>

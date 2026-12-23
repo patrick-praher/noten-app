@@ -15,7 +15,7 @@ import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist';
 import { FilesService, Piece, PiecesService, Problem, SheetFile, SplitPart } from '../api';
 import { fileUrl } from '../shared/urls';
 import { openPdf, pageRange } from '../viewer/page-source';
-import { DraftPart, fromSuggestions, problem, toggleStart, toRequest, withRanges } from './split-parts';
+import { DraftPart, fromSuggestions, isSkipped, problem, toggleStart, toRequest, withRanges } from './split-parts';
 import { loadTileWidth, neighbourPage, pinchStep, saveTileWidth, TILE_WIDTHS, zoomStep } from './zoom';
 
 /** Holding a page this long opens it large */
@@ -53,8 +53,11 @@ export class SplitFile {
   readonly drafts = signal<DraftPart[]>([]);
   readonly parts = computed(() => withRanges(this.drafts(), this.from(), this.to()));
   readonly starts = computed(() => new Map(this.parts().map((p, i) => [p.firstPage, i + 1])));
+  /** pages before the first part: not taken over */
+  readonly skipped = computed(() => (page: number) => isSkipped(this.parts(), page));
   readonly suggestions = signal<SplitPart[]>([]);
-  readonly keepOriginal = signal(false);
+  /** the original stays by default: deleting it is a choice */
+  readonly keepOriginal = signal(true);
   readonly busy = signal(false);
   readonly problem = computed(() => problem(this.parts()));
   readonly count = computed(() => this.parts().filter((p) => p.include).length);
@@ -137,7 +140,7 @@ export class SplitFile {
   }
 
   applySuggestions(): void {
-    this.drafts.set(fromSuggestions(this.suggestions(), this.from(), `${this.piece()?.title ?? ''} – Anfang`));
+    this.drafts.set(fromSuggestions(this.suggestions()));
   }
 
   setTitle(firstPage: number, title: string): void {

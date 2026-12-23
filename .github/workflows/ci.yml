@@ -56,8 +56,24 @@ jobs:
           java-version: 21
       - run: npm ci
       - run: npm run lint
+      # every German text has an English translation
+      - run: npm run i18n:check
       - run: npm test -- --watch=false
       - run: npm run build
+      # production build on tablet sizes, API answers from quality/fixtures (no backend needed):
+      # installable PWA, offline app shell, languages, touch targets ≥ 48 px
+      - run: npm run e2e
+      # accessibility 100 and best practices ≥ 90 on every screen
+      - run: npm run lighthouse
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: quality-reports
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+            frontend/.lighthouseci
+          retention-days: 7
 
   images:
     name: Container images

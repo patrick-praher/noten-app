@@ -1,0 +1,58 @@
+import { expect, Page, test } from '@playwright/test';
+import { PAGES } from './data';
+
+/** NFR-2: every control at least 48 × 48 CSS px (Material's invisible touch areas count). */
+async function smallTargets(page: Page): Promise<string[]> {
+  // menus and panels grow while they open: measure them once they are settled
+  await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length)).toBe(0);
+  await page.addScriptTag({ path: 'quality/touch-targets.js' });
+  return page.evaluate(() => (window as unknown as { smallTouchTargets(): string[] }).smallTouchTargets());
+}
+
+const ready: Record<string, (page: Page) => Promise<void>> = {
+  library: (p) => expect(p.getByText('Marsch in D')).toBeVisible(),
+  setlists: (p) => expect(p.getByText('Sommerfest')).toBeVisible(),
+  setlist: (p) => expect(p.getByText('Walzer in G')).toBeVisible(),
+  piece: (p) => expect(p.getByRole('textbox', { name: 'Titel', exact: true })).toHaveValue('Marsch in D'),
+
+  sheet: (p) => expect(p.locator('.page-badge')).toBeVisible(),
+  chords: (p) => expect(p.getByText('Über die Wiesen')).toBeVisible(),
+  editor: (p) => expect(p.getByLabel('Lied mit Akkorden')).toBeVisible(),
+  split: (p) => expect(p.getByRole('button', { name: 'Seite 3', exact: true })).toBeVisible(),
+};
+
+test.describe('touch targets', () => {
+  for (const [name, path] of Object.entries(PAGES)) {
+    test(name, async ({ page }) => {
+      await page.goto(path);
+      await ready[name](page);
+      expect(await smallTargets(page)).toEqual([]);
+    });
+  }
+
+  test('library selection and bulk edit', async ({ page }) => {
+    await page.goto(PAGES['library']);
+    await page.getByRole('button', { name: 'Auswählen' }).click();
+    await page.getByRole('button', { name: 'Marsch in D' }).click();
+    expect(await smallTargets(page)).toEqual([]);
+    await page.locator('.selection-bar').getByRole('button', { name: 'Bearbeiten' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    expect(await smallTargets(page)).toEqual([]);
+  });
+
+  test('sheet viewer bar and settings', async ({ page }) => {
+    await page.goto(PAGES['sheet']);
+    await ready['sheet'](page);
+    await page.locator('.stage').tap({ position: { x: 400, y: 300 } }); // the middle shows the bar
+    await page.getByRole('button', { name: 'Pedal & Einstellungen' }).click();
+    await expect(page.getByRole('heading', { name: 'Pedal & Bedienung' })).toBeVisible();
+    expect(await smallTargets(page)).toEqual([]);
+  });
+
+  test('chord viewer menus and diagrams', async ({ page }) => {
+    await page.goto(PAGES['chords']);
+    await ready['chords'](page);
+    await page.getByRole('button', { name: 'Darstellung' }).click();
+    expect(await smallTargets(page)).toEqual([]);
+  });
+});

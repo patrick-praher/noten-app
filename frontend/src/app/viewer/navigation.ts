@@ -103,8 +103,9 @@ export function bindKey(bindings: KeyBindings, action: Action, key: string): Key
 
 export function keyLabel(key: string): string {
   const labels: Record<string, string> = {
-    ' ': 'Leertaste', ArrowRight: '→', ArrowLeft: '←', ArrowUp: '↑', ArrowDown: '↓',
-    PageDown: 'Bild ↓', PageUp: 'Bild ↑', Enter: 'Enter', Backspace: '⌫',
+    ' ': $localize`Leertaste`, ArrowRight: '→', ArrowLeft: '←', ArrowUp: '↑', ArrowDown: '↓',
+    PageDown: $localize`Bild ↓`, PageUp: $localize`Bild ↑`, Enter: 'Enter', Backspace: '⌫',
+
   };
   return labels[key] ?? key;
 }

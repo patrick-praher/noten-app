@@ -1,21 +1,31 @@
 <mat-toolbar class="toolbar">
   <a routerLink="/" class="brand"><mat-icon>library_music</mat-icon> Notenbank</a>
   <nav class="nav">
-    <a mat-button routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Bibliothek</a>
+    <a mat-button routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" i18n>Bibliothek</a>
     <a mat-button routerLink="/setlists" routerLinkActive="active">Setlists</a>
   </nav>
   <span class="spacer"></span>
-  @if (auth.user(); as user) {
-    @if (user.authEnabled) {
-      <button mat-button [matMenuTriggerFor]="userMenu" class="user">
-        <mat-icon>account_circle</mat-icon> {{ user.name }}
-      </button>
-      <mat-menu #userMenu="matMenu">
-        @if (user.email) { <div class="menu-info">{{ user.email }}</div> }
-        <button mat-menu-item (click)="logout()"><mat-icon>logout</mat-icon> Abmelden</button>
-      </mat-menu>
-    }
+  @if (auth.user()?.authEnabled) {
+    <button mat-button [matMenuTriggerFor]="menu" class="user">
+      <mat-icon>account_circle</mat-icon> {{ auth.user()?.name }}
+    </button>
+  } @else {
+    <button mat-icon-button [matMenuTriggerFor]="menu" i18n-aria-label aria-label="Einstellungen">
+      <mat-icon>settings</mat-icon>
+    </button>
   }
+  <mat-menu #menu="matMenu">
+    @if (auth.user()?.email; as email) { <div class="menu-info">{{ email }}</div> }
+    <div class="menu-info" i18n>Sprache</div>
+    @for (l of languages; track l.code) {
+      <button mat-menu-item role="menuitemradio" [attr.aria-checked]="l.code === language" (click)="setLanguage(l.code)" [lang]="l.code">
+        <mat-icon>{{ l.code === language ? 'radio_button_checked' : 'radio_button_unchecked' }}</mat-icon> {{ l.name }}
+      </button>
+    }
+    @if (auth.user()?.authEnabled) {
+      <button mat-menu-item (click)="logout()"><mat-icon>logout</mat-icon> <ng-container i18n>Abmelden</ng-container></button>
+    }
+  </mat-menu>
 </mat-toolbar>
 <main>
   <router-outlet />

@@ -70,6 +70,8 @@ export class ChordViewer {
   readonly ownFontSize = computed(() => this.local().fontSize !== null && this.local().fontSize !== this.prefs.value().chordFontSize);
   private loaded?: { id: string; view: PieceView };
   readonly capos = Array.from({ length: 10 }, (_, i) => i);
+  readonly toSetlist = $localize`Zurück zur Setlist`;
+  readonly toPiece = $localize`Zurück zum Stück`;
 
   readonly playback = computed(() => {
     const song = this.source();
@@ -134,7 +136,8 @@ export class ChordViewer {
           // a piece of type chord sheet without text yet: go and write it
           void this.router.navigate(['/pieces', id, 'chords', 'edit']);
         } else {
-          this.snack.open('Das Lied konnte nicht geladen werden', 'OK', { duration: 5000 });
+          this.snack.open($localize`Das Lied konnte nicht geladen werden`,
+ 'OK', { duration: 5000 });
         }
       },
     });

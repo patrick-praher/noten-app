@@ -138,7 +138,8 @@ function loadImage(url: string): Promise<HTMLImageElement> {
     const img = new Image();
     img.decoding = 'async';
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error(`Bild konnte nicht geladen werden: ${url}`));
+    img.onerror = () => reject(new Error($localize`Bild konnte nicht geladen werden: ${url}:url:`)
+);
     img.src = url;
   });
 }

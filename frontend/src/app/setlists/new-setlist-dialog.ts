@@ -16,21 +16,22 @@ export interface NewSetlist {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FormsModule, MatDialogModule, MatButton, MatFormField, MatLabel, MatInput],
   template: `
-    <h2 mat-dialog-title>Neue Setlist</h2>
+    <h2 mat-dialog-title i18n>Neue Setlist</h2>
     <form mat-dialog-content id="new-setlist" (ngSubmit)="valid() && ref.close(result())">
       <mat-form-field appearance="outline">
-        <mat-label>Name</mat-label>
+        <mat-label i18n>Name</mat-label>
         <input matInput name="name" required maxlength="200" cdkFocusInitial [ngModel]="name()" (ngModelChange)="name.set($event)"
-               placeholder="z. B. Hochzeit Huber, Probe Mittwoch" />
+               i18n-placeholder placeholder="z. B. Hochzeit Huber, Probe Mittwoch" />
       </mat-form-field>
       <mat-form-field appearance="outline">
-        <mat-label>Datum (optional)</mat-label>
+        <mat-label i18n>Datum (optional)</mat-label>
         <input matInput name="date" type="date" [ngModel]="date()" (ngModelChange)="date.set($event)" />
       </mat-form-field>
     </form>
     <div mat-dialog-actions align="end">
-      <button mat-button type="button" mat-dialog-close>Abbrechen</button>
-      <button mat-flat-button type="submit" form="new-setlist" [disabled]="!valid()">Anlegen</button>
+      <button mat-button type="button" mat-dialog-close i18n>Abbrechen</button>
+      <button mat-flat-button type="submit" form="new-setlist" [disabled]="!valid()" i18n>Anlegen</button>
+
     </div>
   `,
   styles: `form { display: flex; flex-direction: column; min-width: min(360px, 80vw); padding-top: 8px; }`,

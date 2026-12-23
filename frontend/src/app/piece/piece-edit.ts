@@ -35,6 +35,8 @@ const KEYS = ['C', 'C#', 'Db', 'D', 'D#', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'G#',
   styleUrl: './piece-edit.scss',
 })
 export class PieceEdit {
+  readonly acceptLabel = (s: MetadataSuggestion) => $localize`${FIELD_LABELS[s.field]}:field: ${s.value}:value: übernehmen`;
+  readonly rejectLabel = (s: MetadataSuggestion) => $localize`${FIELD_LABELS[s.field]}:field: ${s.value}:value: verwerfen`;
   private readonly api = inject(PiecesService);
   private readonly facetsApi = inject(FacetsService);
   private readonly metadataApi = inject(MetadataService);
@@ -86,9 +88,11 @@ export class PieceEdit {
     if (f.firstPage || f.lastPage) {
       const first = f.firstPage ?? 1;
       const last = f.lastPage ?? f.pageCount ?? first;
-      return `${first === last ? 'S. ' + first : 'S. ' + first + '–' + last} von ${f.pageCount}`;
+      return first === last
+        ? $localize`S. ${first}:page: von ${f.pageCount}:count:`
+        : $localize`S. ${first}:first:–${last}:last: von ${f.pageCount}:count:`;
     }
-    return `${f.pageCount} ${f.pageCount === 1 ? 'Seite' : 'Seiten'}`;
+    return f.pageCount === 1 ? $localize`1 Seite` : $localize`${f.pageCount}:count: Seiten`;
   }
 
   canSplit(f: SheetFile): boolean {
@@ -118,7 +122,7 @@ export class PieceEdit {
     this.api.getPiece({ pieceId: id }).subscribe({
       next: (p) => this.setPiece(p),
       error: (e: HttpErrorResponse) => {
-        this.snack.open(e.status === 404 ? 'Stück nicht gefunden' : 'Fehler beim Laden', 'OK', { duration: 5000 });
+        this.snack.open(e.status === 404 ? $localize`Stück nicht gefunden` : $localize`Fehler beim Laden`, 'OK', { duration: 5000 });
         this.router.navigate(['/']);
       },
     });
@@ -151,7 +155,7 @@ export class PieceEdit {
         form.resetForm(this.draft);
       },
       error: () => {
-        this.snack.open('Vorschlag konnte nicht übernommen werden', 'OK', { duration: 5000 });
+        this.snack.open($localize`Vorschlag konnte nicht übernommen werden`, 'OK', { duration: 5000 });
         this.loadSuggestions(p.id);
       },
     });
@@ -186,9 +190,9 @@ export class PieceEdit {
         form.resetForm(this.draft);
       }
       const added = this.openSuggestions().length - before;
-      this.snack.open(added > 0 ? `${added} neue Vorschläge` : 'Keine neuen Vorschläge', undefined, { duration: 3000 });
+      this.snack.open(added > 0 ? $localize`${added}:count: neue Vorschläge` : $localize`Keine neuen Vorschläge`, undefined, { duration: 3000 });
     } catch {
-      this.snack.open('Analyse fehlgeschlagen', 'OK', { duration: 5000 });
+      this.snack.open($localize`Analyse fehlgeschlagen`, 'OK', { duration: 5000 });
     } finally {
       this.analysing.set(false);
     }
@@ -211,18 +215,18 @@ export class PieceEdit {
         form.resetForm(this.draft);
         await this.confirmAccepted(updated.id, form);
         this.saving.set(false);
-        this.snack.open('Gespeichert', undefined, { duration: 2000 });
+        this.snack.open($localize`Gespeichert`, undefined, { duration: 2000 });
       },
       error: (e: HttpErrorResponse) => {
         this.saving.set(false);
         const problem = e.error as Problem | undefined;
         if (e.status === 409) {
-          this.snack.open('Das Stück wurde inzwischen geändert – bitte neu laden.', 'Neu laden', { duration: 10000 })
+          this.snack.open($localize`Das Stück wurde inzwischen geändert – bitte neu laden.`, $localize`Neu laden`, { duration: 10000 })
             .onAction().subscribe(() => this.load(p.id));
         } else if (problem?.violations?.length) {
           this.violations.set(Object.fromEntries(problem.violations.map((v) => [v.field ?? '', v.message ?? ''])));
         } else {
-          this.snack.open(`Fehler: ${problem?.detail ?? e.message}`, 'OK', { duration: 8000 });
+          this.snack.open($localize`Fehler: ${problem?.detail ?? e.message}:detail:`, 'OK', { duration: 8000 });
         }
       },
     });
@@ -246,9 +250,10 @@ export class PieceEdit {
     const p = this.piece();
     if (!p) return;
     // a snackbar action instead of a blocking confirm() dialog
-    this.snack.open(`„${p.title}“ wirklich löschen?`, 'Löschen', { duration: 8000 }).onAction().subscribe(() =>
+    this.snack.open($localize`„${p.title}:title:“ wirklich löschen?`, $localize`Löschen`, { duration: 8000 }).onAction().subscribe(() =>
       this.api.deletePiece({ pieceId: p.id }).subscribe(() => {
-        this.snack.open('Gelöscht', undefined, { duration: 2000 });
+        this.snack.open($localize`Gelöscht`
+, undefined, { duration: 2000 });
         this.router.navigate(['/']);
       }),
     );

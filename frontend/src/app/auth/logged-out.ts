@@ -9,9 +9,10 @@ import { loginUrl } from './login-redirect';
   template: `
     <section class="box">
       <mat-icon>logout</mat-icon>
-      <h1>Abgemeldet</h1>
-      <p>Du hast dich von der Notenbank abgemeldet.</p>
-      <a mat-flat-button [href]="login"><mat-icon>login</mat-icon> Wieder anmelden</a>
+      <h1 i18n>Abgemeldet</h1>
+      <p i18n>Du hast dich von der Notenbank abgemeldet.</p>
+      <a mat-flat-button [href]="login"><mat-icon>login</mat-icon> <ng-container i18n>Wieder anmelden</ng-container></a>
+
     </section>
   `,
   styles: `

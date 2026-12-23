@@ -46,24 +46,24 @@ export interface StrumPreset {
 const PRESETS: Record<number, StrumPreset[]> = {
   2: [
     { pattern: 'D-DU', label: 'Polka' },
-    { pattern: 'DUDU', label: 'Achtel' },
+    { pattern: 'DUDU', label: $localize`Achtel` },
   ],
   3: [
-    { pattern: 'D-D-D-', label: 'Walzer' },
-    { pattern: 'D-DUDU', label: 'Walzer mit Achteln' },
-    { pattern: 'D--UDU', label: 'Ballade' },
+    { pattern: 'D-D-D-', label: $localize`Walzer` },
+    { pattern: 'D-DUDU', label: $localize`Walzer mit Achteln` },
+    { pattern: 'D--UDU', label: $localize`Ballade` },
   ],
   4: [
-    { pattern: 'D-D-D-D-', label: 'Viertel' },
-    { pattern: 'DUDUDUDU', label: 'Achtel' },
+    { pattern: 'D-D-D-D-', label: $localize`Viertel` },
+    { pattern: 'DUDUDUDU', label: $localize`Achtel` },
     { pattern: 'D-DU-UDU', label: 'Pop' },
-    { pattern: 'D---D-DU', label: 'Ballade' },
-    { pattern: 'D-xUD-xU', label: 'Mit Dämpfer' },
+    { pattern: 'D---D-DU', label: $localize`Ballade` },
+    { pattern: 'D-xUD-xU', label: $localize`Mit Dämpfer` },
   ],
   6: [
-    { pattern: 'D--D--', label: 'Zwei Schläge' },
+    { pattern: 'D--D--', label: $localize`Zwei Schläge` },
     { pattern: 'D-UD-U', label: 'Folk' },
-    { pattern: 'DduDdu', label: 'Fließend' },
+    { pattern: 'DduDdu', label: $localize`Fließend` },
   ],
 };
 

@@ -18,32 +18,32 @@ type ListKey = Exclude<keyof BulkUpdate, 'pieceIds' | 'addInstruments' | 'remove
   template: `
     <section class="panel" role="dialog" aria-modal="true" aria-labelledby="bulk-title">
       <header>
-        <h2 id="bulk-title">{{ ids().length }} {{ ids().length === 1 ? 'Stück' : 'Stücke' }} bearbeiten</h2>
+        <h2 id="bulk-title" i18n>{ids().length, plural, =1 {1 Stück bearbeiten} other {{{ ids().length }} Stücke bearbeiten}}</h2>
         <span class="spacer"></span>
-        <button mat-button type="button" (click)="closed.emit()">Abbrechen</button>
+        <button mat-button type="button" (click)="closed.emit()" i18n>Abbrechen</button>
         <button mat-flat-button type="button" (click)="apply()" [disabled]="empty() || saving()">
-          <mat-icon>done_all</mat-icon> Übernehmen
+          <mat-icon>done_all</mat-icon> <ng-container i18n>Übernehmen</ng-container>
         </button>
       </header>
       @if (saving()) { <mat-progress-bar mode="indeterminate" /> }
-      <p class="hint">Vorhandene Werte bleiben, nur Hinzugefügtes und Entferntes ändert sich.</p>
+      <p class="hint" i18n>Vorhandene Werte bleiben, nur Hinzugefügtes und Entferntes ändert sich.</p>
       <div class="grid">
-        <app-chips-field label="Genres hinzufügen" [(values)]="lists.addGenres" [suggestions]="values('genres')" (valuesChange)="touch()" />
-        <app-chips-field label="Genres entfernen" [(values)]="lists.removeGenres" [suggestions]="values('genres')" (valuesChange)="touch()" />
-        <app-chips-field label="Tags hinzufügen" [(values)]="lists.addTags" [suggestions]="values('tags')" (valuesChange)="touch()" />
-        <app-chips-field label="Tags entfernen" [(values)]="lists.removeTags" [suggestions]="values('tags')" (valuesChange)="touch()" />
-        <app-chips-field label="Künstler hinzufügen" [(values)]="lists.addArtists" [suggestions]="people()" (valuesChange)="touch()" />
-        <app-chips-field label="Künstler entfernen" [(values)]="lists.removeArtists" [suggestions]="values('artists')" (valuesChange)="touch()" />
-        <app-chips-field label="Komponisten hinzufügen" [(values)]="lists.addComposers" [suggestions]="people()" (valuesChange)="touch()" />
-        <app-chips-field label="Komponisten entfernen" [(values)]="lists.removeComposers" [suggestions]="values('composers')" (valuesChange)="touch()" />
+        <app-chips-field i18n-label label="Genres hinzufügen" [(values)]="lists.addGenres" [suggestions]="values('genres')" (valuesChange)="touch()" />
+        <app-chips-field i18n-label label="Genres entfernen" [(values)]="lists.removeGenres" [suggestions]="values('genres')" (valuesChange)="touch()" />
+        <app-chips-field i18n-label label="Tags hinzufügen" [(values)]="lists.addTags" [suggestions]="values('tags')" (valuesChange)="touch()" />
+        <app-chips-field i18n-label label="Tags entfernen" [(values)]="lists.removeTags" [suggestions]="values('tags')" (valuesChange)="touch()" />
+        <app-chips-field i18n-label label="Künstler hinzufügen" [(values)]="lists.addArtists" [suggestions]="people()" (valuesChange)="touch()" />
+        <app-chips-field i18n-label label="Künstler entfernen" [(values)]="lists.removeArtists" [suggestions]="values('artists')" (valuesChange)="touch()" />
+        <app-chips-field i18n-label label="Komponisten hinzufügen" [(values)]="lists.addComposers" [suggestions]="people()" (valuesChange)="touch()" />
+        <app-chips-field i18n-label label="Komponisten entfernen" [(values)]="lists.removeComposers" [suggestions]="values('composers')" (valuesChange)="touch()" />
         <mat-form-field appearance="outline">
-          <mat-label>Instrumente hinzufügen</mat-label>
+          <mat-label i18n>Instrumente hinzufügen</mat-label>
           <mat-select multiple [value]="addInstruments()" (valueChange)="addInstruments.set($event)">
             @for (i of instruments; track i) { <mat-option [value]="i">{{ instrumentLabels[i] }}</mat-option> }
           </mat-select>
         </mat-form-field>
         <mat-form-field appearance="outline">
-          <mat-label>Instrumente entfernen</mat-label>
+          <mat-label i18n>Instrumente entfernen</mat-label>
           <mat-select multiple [value]="removeInstruments()" (valueChange)="removeInstruments.set($event)">
             @for (i of instruments; track i) { <mat-option [value]="i">{{ instrumentLabels[i] }}</mat-option> }
           </mat-select>
@@ -123,7 +123,8 @@ export class BulkEdit {
       },
       error: (e: HttpErrorResponse) => {
         this.saving.set(false);
-        this.error.set(`Fehler: ${(e.error as Problem | undefined)?.detail ?? e.message}`);
+        this.error.set($localize`Fehler: ${(e.error as Problem | undefined)?.detail ?? e.message}:detail:`);
+
       },
     });
   }

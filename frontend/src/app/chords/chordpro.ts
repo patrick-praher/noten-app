@@ -38,7 +38,9 @@ const ALIASES: Record<string, string> = {
 const DIRECTIVE = /^\s*\{\s*([A-Za-z_]+)\s*(?:[:\s]\s*(.*?))?\s*\}\s*$/;
 const CHORD = /\[([^\]]*)\]/g;
 
-const LABELS: Record<string, string> = { chorus: 'Refrain', verse: 'Strophe', bridge: 'Bridge', tab: 'Tab' };
+/** shown when a section has no label of its own */
+const LABELS: Record<string, string> = { chorus: $localize`Refrain`, verse: $localize`Strophe`, bridge: $localize`Bridge`, tab: $localize`Tab` };
+
 
 export function parseChordPro(source: string): Song {
   const meta: Record<string, string> = {};

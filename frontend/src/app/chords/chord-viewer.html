@@ -1,7 +1,7 @@
 @let p = playback();
 <header class="bar">
   <a mat-icon-button [routerLink]="play.active() ? play.backLink() : ['/pieces', id()]"
-     [attr.aria-label]="play.active() ? 'Zur Setlist' : 'Zurück zum Stück'"><mat-icon>arrow_back</mat-icon></a>
+     [attr.aria-label]="play.active() ? toSetlist : toPiece"><mat-icon>arrow_back</mat-icon></a>
   <div class="title">
     <h1>{{ piece()?.title }}</h1>
     @if (piece()?.artists?.length) { <small>{{ piece()!.artists!.join(', ') }}</small> }
@@ -10,13 +10,13 @@
   <app-setlist-bar />
 
   @if (p) {
-    <div class="group" role="group" aria-label="Transponieren">
-      <button mat-icon-button (click)="transpose(-1)" aria-label="Einen Halbton tiefer" matTooltip="Halbton tiefer"><mat-icon>remove</mat-icon></button>
+    <div class="group" role="group" i18n-aria-label aria-label="Transponieren">
+      <button mat-icon-button (click)="transpose(-1)" i18n-aria-label aria-label="Einen Halbton tiefer" i18n-matTooltip matTooltip="Halbton tiefer"><mat-icon>remove</mat-icon></button>
       <span class="key" aria-live="polite">
-        @if (p.soundingKey) { {{ p.soundingKey }} } @else { Tonart }
+        @if (p.soundingKey) { {{ p.soundingKey }} } @else { <ng-container i18n>Tonart</ng-container> }
         @if (local().transpose) { <em>{{ signed(local().transpose) }}</em> }
       </span>
-      <button mat-icon-button (click)="transpose(1)" aria-label="Einen Halbton höher" matTooltip="Halbton höher"><mat-icon>add</mat-icon></button>
+      <button mat-icon-button (click)="transpose(1)" i18n-aria-label aria-label="Einen Halbton höher" i18n-matTooltip matTooltip="Halbton höher"><mat-icon>add</mat-icon></button>
     </div>
 
     <button mat-stroked-button [matMenuTriggerFor]="capoMenu" class="capo" [class.suggest]="suggestedCapo() !== null && p.capo === 0">
@@ -27,73 +27,73 @@
       @for (c of capos; track c) {
         <button mat-menu-item (click)="setCapo(c)">
           @if (c === p.capo) { <mat-icon>check</mat-icon> }
-          {{ c === 0 ? 'Kein Capo' : 'Capo ' + c }}
-          @if (c === suggestedCapo()) { <span class="hint">· Vorschlag: offene Griffe</span> }
-          @if (c === p.songCapo && c !== 0) { <span class="hint">· laut Lied</span> }
+          @if (c === 0) { <ng-container i18n>Kein Capo</ng-container> } @else { Capo {{ c }} }
+          @if (c === suggestedCapo()) { <span class="hint" i18n>· Vorschlag: offene Griffe</span> }
+          @if (c === p.songCapo && c !== 0) { <span class="hint" i18n>· laut Lied</span> }
         </button>
       }
     </mat-menu>
 
-    <button mat-icon-button [matMenuTriggerFor]="diagramMenu" aria-label="Griffbilder und Schlagmuster" matTooltip="Griffbilder"
+    <button mat-icon-button [matMenuTriggerFor]="diagramMenu" i18n-aria-label aria-label="Griffbilder und Schlagmuster" i18n-matTooltip matTooltip="Griffbilder"
             [class.on]="view().diagrams !== 'off'"><mat-icon>{{ view().diagrams === 'piano' ? 'piano' : 'grid_on' }}</mat-icon></button>
     <mat-menu #diagramMenu="matMenu">
       <button mat-menu-item (click)="setDiagrams('guitar')">
-        <mat-icon>{{ view().diagrams === 'guitar' ? 'check' : 'grid_on' }}</mat-icon> Gitarre
+        <mat-icon>{{ view().diagrams === 'guitar' ? 'check' : 'grid_on' }}</mat-icon> <ng-container i18n>Gitarre</ng-container>
       </button>
       <button mat-menu-item (click)="setDiagrams('piano')">
-        <mat-icon>{{ view().diagrams === 'piano' ? 'check' : 'piano' }}</mat-icon> Klavier
+        <mat-icon>{{ view().diagrams === 'piano' ? 'check' : 'piano' }}</mat-icon> <ng-container i18n>Klavier</ng-container>
       </button>
       @if (view().diagrams !== 'off') {
         <button mat-menu-item (click)="toggleLargeDiagrams()">
-          <mat-icon>{{ view().largeDiagrams ? 'zoom_out' : 'zoom_in' }}</mat-icon> {{ view().largeDiagrams ? 'Kleinere' : 'Größere' }} Griffbilder
+          <mat-icon>{{ view().largeDiagrams ? 'zoom_out' : 'zoom_in' }}</mat-icon> @if (view().largeDiagrams) { <ng-container i18n>Kleinere Griffbilder</ng-container> } @else { <ng-container i18n>Größere Griffbilder</ng-container> }
         </button>
-        <button mat-menu-item (click)="setDiagrams('off')"><mat-icon>visibility_off</mat-icon> Ausblenden</button>
+        <button mat-menu-item (click)="setDiagrams('off')"><mat-icon>visibility_off</mat-icon> <ng-container i18n>Ausblenden</ng-container></button>
       }
     </mat-menu>
 
-    <button mat-icon-button [matMenuTriggerFor]="moreMenu" aria-label="Darstellung"><mat-icon>text_fields</mat-icon></button>
+    <button mat-icon-button [matMenuTriggerFor]="moreMenu" i18n-aria-label aria-label="Darstellung"><mat-icon>text_fields</mat-icon></button>
     <mat-menu #moreMenu="matMenu">
       <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -- not a control: keeps the menu open while its toggles are used -->
       <div class="menu-row" (click)="$event.stopPropagation()">
-        <span>Schrift</span>
-        <button mat-icon-button (click)="fontSize(-1)" aria-label="Kleiner"><mat-icon>text_decrease</mat-icon></button>
-        <button mat-icon-button (click)="fontSize(1)" aria-label="Größer"><mat-icon>text_increase</mat-icon></button>
+        <span i18n>Schrift</span>
+        <button mat-icon-button (click)="fontSize(-1)" i18n-aria-label aria-label="Kleiner"><mat-icon>text_decrease</mat-icon></button>
+        <button mat-icon-button (click)="fontSize(1)" i18n-aria-label aria-label="Größer"><mat-icon>text_increase</mat-icon></button>
       </div>
       @if (ownFontSize()) {
-        <button mat-menu-item (click)="fontSizeAsDefault()"><mat-icon>text_format</mat-icon> Schriftgröße für alle Lieder</button>
+        <button mat-menu-item (click)="fontSizeAsDefault()"><mat-icon>text_format</mat-icon> <ng-container i18n>Schriftgröße für alle Lieder</ng-container></button>
       }
       <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -- not a control: keeps the menu open while its toggles are used -->
       <div class="menu-row" (click)="$event.stopPropagation()">
-        <span>Spalten</span>
-        <mat-button-toggle-group [value]="view().columns" (change)="setColumns($event.value)" hideSingleSelectionIndicator>
+        <span id="columns-label" i18n>Spalten</span>
+        <mat-button-toggle-group [value]="view().columns" (change)="setColumns($event.value)" hideSingleSelectionIndicator aria-labelledby="columns-label">
           <mat-button-toggle [value]="1">1</mat-button-toggle>
           <mat-button-toggle [value]="2">2</mat-button-toggle>
         </mat-button-toggle-group>
       </div>
       <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -- not a control: keeps the menu open while its toggles are used -->
       <div class="menu-row" (click)="$event.stopPropagation()">
-        <span>Vorzeichen</span>
-        <mat-button-toggle-group [value]="local().accidentals" (change)="setAccidentals($event.value)" hideSingleSelectionIndicator>
-          <mat-button-toggle value="auto">Auto</mat-button-toggle>
-          <mat-button-toggle value="sharp">♯</mat-button-toggle>
-          <mat-button-toggle value="flat">♭</mat-button-toggle>
+        <span id="accidentals-label" i18n>Vorzeichen</span>
+        <mat-button-toggle-group [value]="local().accidentals" (change)="setAccidentals($event.value)" hideSingleSelectionIndicator aria-labelledby="accidentals-label">
+          <mat-button-toggle value="auto" i18n>Auto</mat-button-toggle>
+          <mat-button-toggle value="sharp" i18n-aria-label aria-label="Kreuz">♯</mat-button-toggle>
+          <mat-button-toggle value="flat" i18n-aria-label aria-label="Be">♭</mat-button-toggle>
         </mat-button-toggle-group>
       </div>
     </mat-menu>
 
     @if (changed()) {
-      <button mat-icon-button (click)="reset()" aria-label="Original wiederherstellen" matTooltip="Original"><mat-icon>restart_alt</mat-icon></button>
+      <button mat-icon-button (click)="reset()" i18n-aria-label aria-label="Original wiederherstellen" i18n-matTooltip matTooltip="Original"><mat-icon>restart_alt</mat-icon></button>
     }
     <app-add-to-setlist [pieceIds]="[id()]" [iconOnly]="true" />
-    <a mat-icon-button [routerLink]="['/pieces', id(), 'chords', 'edit']" aria-label="Text bearbeiten"><mat-icon>edit</mat-icon></a>
+    <a mat-icon-button [routerLink]="['/pieces', id(), 'chords', 'edit']" i18n-aria-label aria-label="Text bearbeiten"><mat-icon>edit</mat-icon></a>
   }
 </header>
 
 @if (p) {
   <p class="keys">
-    Original: <strong>{{ p.writtenKey ?? '–' }}</strong>@if (p.songCapo) { (Capo {{ p.songCapo }})}
-    @if (p.soundingKey && (local().transpose || p.songCapo)) { · klingt in <strong>{{ p.soundingKey }}</strong> }
-    @if (p.capo) { · Griffe in <strong>{{ p.shapeKey }}</strong> mit Capo {{ p.capo }} }
+    <ng-container i18n>Original: <strong>{{ p.writtenKey ?? '–' }}</strong></ng-container>@if (p.songCapo) { (Capo {{ p.songCapo }})}
+    @if (p.soundingKey && (local().transpose || p.songCapo)) { · <ng-container i18n>klingt in <strong>{{ p.soundingKey }}</strong></ng-container> }
+    @if (p.capo) { · <ng-container i18n>Griffe in <strong>{{ p.shapeKey }}</strong> mit Capo {{ p.capo }}</ng-container> }
   </p>
   @if (view().diagrams !== 'off') {
     <app-chord-panel [instrument]="view().diagrams === 'piano' ? 'piano' : 'guitar'" [guitarChords]="p.guitarChords"
@@ -105,8 +105,9 @@
     <app-song-view [song]="p.song" [beats]="beats()" />
   </div>
   <div class="turn">
-    <button mat-icon-button (click)="scroll(-1)" aria-label="Zurück"><mat-icon>keyboard_arrow_up</mat-icon></button>
-    <button mat-icon-button (click)="scroll(1)" aria-label="Weiter"><mat-icon>keyboard_arrow_down</mat-icon></button>
+    <button mat-icon-button (click)="scroll(-1)" i18n-aria-label aria-label="Zurück"><mat-icon>keyboard_arrow_up</mat-icon></button>
+    <button mat-icon-button (click)="scroll(1)" i18n-aria-label aria-label="Weiter">
+<mat-icon>keyboard_arrow_down</mat-icon></button>
   </div>
 } @else {
   <mat-progress-bar mode="indeterminate" />

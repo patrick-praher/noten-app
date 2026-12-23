@@ -46,6 +46,7 @@ const PAGE_SIZE = 48;
   styleUrl: './library.scss',
 })
 export class Library {
+  readonly editLabel = (title: string) => $localize`${title}:title: bearbeiten`;
   private readonly piecesApi = inject(PiecesService);
   private readonly facetsApi = inject(FacetsService);
   private readonly importApi = inject(ImportService);
@@ -219,7 +220,7 @@ export class Library {
   bulkDone(updated: number): void {
     this.bulkOpen.set(false);
     this.stopSelecting();
-    this.snack.open(updated === 1 ? '1 Stück geändert' : `${updated} Stücke geändert`, undefined, { duration: 3000 });
+    this.snack.open(updated === 1 ? $localize`1 Stück geändert` : $localize`${updated}:count: Stücke geändert`, undefined, { duration: 3000 });
     this.load(this.params(), true);
     this.loadFacets();
   }
@@ -307,14 +308,15 @@ export class Library {
 
   private summary(items: ImportItem[]): string {
     const count = (s: string) => items.filter((i) => i.status === s).length;
-    const parts = [`${count('CREATED')} importiert`];
-    if (count('DUPLICATE')) parts.push(`${count('DUPLICATE')} bereits vorhanden`);
-    if (count('REJECTED')) parts.push(`${count('REJECTED')} abgelehnt (nur PDF, PNG, JPEG)`);
+    const parts = [$localize`${count('CREATED')}:count: importiert`];
+    if (count('DUPLICATE')) parts.push($localize`${count('DUPLICATE')}:count: bereits vorhanden`);
+    if (count('REJECTED')) parts.push($localize`${count('REJECTED')}:count: abgelehnt (nur PDF, PNG, JPEG)`);
     return parts.join(', ');
   }
 
   private error(e: HttpErrorResponse): void {
     const detail = e.error?.detail ?? e.message;
-    this.snack.open(`Fehler: ${detail}`, 'OK', { duration: 8000 });
+    this.snack.open($localize`Fehler: ${detail}:detail:`, 'OK', { duration: 8000 });
+
   }
 }

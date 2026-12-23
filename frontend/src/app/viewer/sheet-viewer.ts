@@ -45,6 +45,7 @@ const MENU_HIDE_MS = 3000;
   },
 })
 export class SheetViewer {
+  readonly removeKeyLabel = (key: string) => $localize`Taste ${keyLabel(key)}:key: entfernen`;
   private readonly api = inject(PiecesService);
   private readonly router = inject(Router);
   readonly settings = inject(ViewerSettings);
@@ -88,14 +89,17 @@ export class SheetViewer {
     return `${range} / ${this.pageCount()}`;
   });
   readonly keyLabel = keyLabel;
+  readonly toSetlist = $localize`Zurück zur Setlist`;
+  readonly toLibrary = $localize`Zur Bibliothek`;
+
   readonly actions: Action[] = ['next', 'prev'];
   /** last view of the piece: the next pedal press continues in the setlist */
   readonly atLastView = computed(() => this.pageCount() > 0 && turn(this.first(), this.pageCount(), this.layout(), 'next') === null);
   readonly modes: { value: DisplayMode; icon: string; label: string }[] = [
-    { value: 'auto', icon: 'screen_rotation', label: 'Automatisch (hoch: 1 Seite, quer: 2 Seiten)' },
-    { value: 'single', icon: 'description', label: 'Eine Seite' },
-    { value: 'double', icon: 'menu_book', label: 'Zwei Seiten' },
-    { value: 'width', icon: 'fit_page_width', label: 'Seitenbreite (scrollen)' },
+    { value: 'auto', icon: 'screen_rotation', label: $localize`Automatisch (hoch: 1 Seite, quer: 2 Seiten)` },
+    { value: 'single', icon: 'description', label: $localize`Eine Seite` },
+    { value: 'double', icon: 'menu_book', label: $localize`Zwei Seiten` },
+    { value: 'width', icon: 'fit_page_width', label: $localize`Seitenbreite (scrollen)` },
   ];
 
   private source?: PageSource;
@@ -160,7 +164,7 @@ export class SheetViewer {
       this.pieceViewId = id;
       this.piece.set(piece);
       if (!piece.files.length) {
-        this.error.set('Dieses Stück hat keine Notendatei.');
+        this.error.set($localize`Dieses Stück hat keine Notendatei.`);
         return;
       }
       this.source?.destroy();
@@ -172,7 +176,7 @@ export class SheetViewer {
       this.applyLayout();
     } catch (e) {
       console.error(e);
-      this.error.set('Die Noten konnten nicht geladen werden.');
+      this.error.set($localize`Die Noten konnten nicht geladen werden.`);
     } finally {
       this.loading.set(false);
     }
@@ -209,7 +213,7 @@ export class SheetViewer {
     } catch (e) {
       if (token === this.showToken && !isStale(e)) {
         console.error(e);
-        this.error.set('Seite konnte nicht dargestellt werden.');
+        this.error.set($localize`Seite konnte nicht dargestellt werden.`);
       }
       return;
     }
@@ -242,7 +246,8 @@ export class SheetViewer {
     }
     const target = turn(this.first(), this.pageCount(), layout, action);
     if (target === null) {
-      if (!this.play.go(action === 'next' ? 1 : -1)) this.hint(action === 'next' ? 'Ende' : 'Anfang');
+      if (!this.play.go(action === 'next' ? 1 : -1)) this.hint(action === 'next' ? $localize`Ende` : $localize`Anfang`);
+
       return;
     }
     this.first.set(target);

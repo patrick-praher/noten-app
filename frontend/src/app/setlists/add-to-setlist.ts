@@ -20,10 +20,10 @@ import { NewSetlist, NewSetlistDialog } from './new-setlist-dialog';
   template: `
     @if (iconOnly()) {
       <button mat-icon-button type="button" [matMenuTriggerFor]="menu" (menuOpened)="load()"
-              aria-label="Zur Setlist hinzufügen" matTooltip="Zur Setlist"><mat-icon>playlist_add</mat-icon></button>
+              i18n-aria-label aria-label="Zur Setlist hinzufügen" i18n-matTooltip matTooltip="Zur Setlist"><mat-icon>playlist_add</mat-icon></button>
     } @else {
       <button mat-button type="button" [matMenuTriggerFor]="menu" (menuOpened)="load()" [disabled]="!pieceIds().length">
-        <mat-icon>playlist_add</mat-icon> Zur Setlist
+        <mat-icon>playlist_add</mat-icon> <ng-container i18n>Zur Setlist</ng-container>
       </button>
     }
     <mat-menu #menu="matMenu">
@@ -32,9 +32,9 @@ import { NewSetlist, NewSetlistDialog } from './new-setlist-dialog';
           <mat-icon>queue_music</mat-icon> {{ s.name }} <span class="hint">{{ s.entryCount }}</span>
         </button>
       } @empty {
-        @if (loaded()) { <div class="empty">Noch keine Setlists</div> }
+        @if (loaded()) { <div class="empty" i18n>Noch keine Setlists</div> }
       }
-      <button mat-menu-item (click)="createNew()"><mat-icon>add</mat-icon> Neue Setlist …</button>
+      <button mat-menu-item (click)="createNew()"><mat-icon>add</mat-icon> <ng-container i18n>Neue Setlist …</ng-container></button>
     </mat-menu>
   `,
   styles: `
@@ -67,7 +67,7 @@ export class AddToSetlist {
       const setlist = await firstValueFrom(this.api.appendToSetlist({ setlistId: target.id, setlistAppend: { pieceIds: this.pieceIds() } }));
       this.done(setlist, this.pieceIds().length);
     } catch {
-      this.snack.open('Konnte nicht zur Setlist hinzugefügt werden', 'OK', { duration: 5000 });
+      this.snack.open($localize`Konnte nicht zur Setlist hinzugefügt werden`, 'OK', { duration: 5000 });
     }
   }
 
@@ -80,14 +80,17 @@ export class AddToSetlist {
       } }));
       this.done(setlist, this.pieceIds().length);
     } catch {
-      this.snack.open('Die Setlist konnte nicht angelegt werden', 'OK', { duration: 5000 });
+      this.snack.open($localize`Die Setlist konnte nicht angelegt werden`, 'OK', { duration: 5000 });
     }
   }
 
   private done(setlist: Setlist, count: number): void {
     this.added.emit(setlist);
-    const what = count === 1 ? '1 Stück' : `${count} Stücke`;
-    this.snack.open(`${what} in „${setlist.name}“ (${setlist.entries.length})`, 'Öffnen', { duration: 5000 })
+    const message = count === 1
+      ? $localize`1 Stück in „${setlist.name}:setlist:“ (${setlist.entries.length}:total:)`
+      : $localize`${count}:count: Stücke in „${setlist.name}:setlist:“ (${setlist.entries.length}:total:)`;
+    this.snack.open(message, $localize`Öffnen`, { duration: 5000 })
+
       .onAction().subscribe(() => void this.router.navigate(['/setlists', setlist.id]));
   }
 }

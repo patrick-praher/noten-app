@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
@@ -12,16 +12,16 @@ import { SetlistPlay } from './setlist-play';
   template: `
     @if (play.active()) {
       <button mat-icon-button type="button" (click)="play.go(-1)" [disabled]="!play.previous()"
-              [attr.aria-label]="'Voriges Stück' + (play.previous() ? ': ' + play.previous()!.title : '')"
+              [attr.aria-label]="previousLabel()"
               [matTooltip]="play.previous()?.title ?? ''"><mat-icon>skip_previous</mat-icon></button>
       <span class="info">
         <span class="name">{{ play.setlist()!.name }} · {{ play.position() }}</span>
         @if (play.notes(); as notes) { <span class="notes">{{ notes }}</span> }
-        @else if (play.next(); as next) { <span class="next">Weiter: {{ next.title }}</span> }
-        @else { <span class="next">Letztes Stück</span> }
+        @else if (play.next(); as next) { <span class="next" i18n>Weiter: {{ next.title }}</span> }
+        @else { <span class="next" i18n>Letztes Stück</span> }
       </span>
       <button mat-icon-button type="button" (click)="play.go(1)" [disabled]="!play.next()"
-              [attr.aria-label]="'Nächstes Stück' + (play.next() ? ': ' + play.next()!.title : '')"
+              [attr.aria-label]="nextLabel()"
               [matTooltip]="play.next()?.title ?? ''"><mat-icon>skip_next</mat-icon></button>
     }
   `,
@@ -37,4 +37,13 @@ import { SetlistPlay } from './setlist-play';
 })
 export class SetlistBar {
   readonly play = inject(SetlistPlay);
+  readonly previousLabel = computed(() => {
+    const p = this.play.previous();
+    return p ? $localize`Voriges Stück: ${p.title}:title:` : $localize`Voriges Stück`;
+  });
+  readonly nextLabel = computed(() => {
+    const n = this.play.next();
+    return n ? $localize`Nächstes Stück: ${n.title}:title:` : $localize`Nächstes Stück`;
+  });
+
 }

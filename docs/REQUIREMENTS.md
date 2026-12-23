@@ -173,6 +173,11 @@ Priority: **E** = essential (MVP), **A** = advanced.
 - **FR-43 (E)** Chord diagrams for **standard tuning (E A D G B E)**: diagram bar showing all
   chords used in the song (after transposition), tap on a chord to enlarge; several voicings
   per chord. Chord shapes come from an open-licensed chord database (e.g. `chords-db`, MIT).
+- **FR-43a (E)** Piano chord diagrams for the sounding chords (no capo), notes spelled from
+  the chord (`F#m7b5` → F# A C E), tap for the next inversion; slash chords with the bass below.
+- **FR-43b (E)** Strumming patterns: `{x_strum: D-DU-UDU}` for the song or inside a section
+  (aliases `strum`, `strumming`), "Strumming: …" header lines on import; presets per meter;
+  counting under the arrows and a play-along at the song's tempo.
 - **FR-44 (A)** Auto-scroll with speed derived from tempo/duration; pedal pauses/resumes.
 - **FR-45 (A)** Alternative tunings (Drop D, DADGAD, half-step down), left-handed diagrams,
   ukulele.

@@ -1,13 +1,20 @@
 import { Component, input } from '@angular/core';
 import { Line, Song } from './chordpro';
+import { StrumView } from './strum-view';
 
 /** Renders a parsed song: chords above the lyrics, sections, comments and tab blocks. */
 @Component({
   selector: 'app-song-view',
+  imports: [StrumView],
   template: `
     @for (section of song().sections; track $index) {
       <section class="section" [class]="'section ' + (section.type ? 'type-' + section.type : '')">
-        @if (section.label) { <h3 class="label">{{ section.label }}</h3> }
+        @if (section.label || section.strum) {
+          <h3 class="label">
+            {{ section.label }}
+            @if (section.strum) { <app-strum-view class="strum" [text]="section.strum" [beats]="beats()" [compact]="true" /> }
+          </h3>
+        }
         @for (line of section.lines; track $index) {
           @switch (line.kind) {
             @case ('lyrics') {
@@ -30,6 +37,7 @@ import { Line, Song } from './chordpro';
     .section { break-inside: auto; margin: 0 0 0.8em; }
     .label { margin: 0 0 0.2em; font-size: 0.8em; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em;
              color: var(--mat-sys-on-surface-variant); break-after: avoid; }
+    .strum { margin-left: 0.6em; text-transform: none; letter-spacing: 0; font-weight: 400; vertical-align: middle; }
     .type-chorus { border-left: 3px solid var(--mat-sys-primary); padding-left: 0.6em; }
     .type-bridge { border-left: 3px dashed var(--mat-sys-outline); padding-left: 0.6em; }
     .line { break-inside: avoid; margin-bottom: 0.15em; }
@@ -44,6 +52,8 @@ import { Line, Song } from './chordpro';
 })
 export class SongView {
   readonly song = input.required<Song>();
+  /** beats per bar, for section strumming patterns */
+  readonly beats = input(4);
 
   hasChords(line: Line): boolean {
     return line.kind === 'lyrics' && line.segments.some((s) => s.chord);

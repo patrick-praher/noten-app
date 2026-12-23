@@ -15,6 +15,8 @@ export interface Section {
   /** verse, chorus, bridge, tab, … – empty for lines outside a section */
   type: string;
   label?: string;
+  /** strumming pattern of this section ({x_strum} inside it) */
+  strum?: string;
   lines: Line[];
 }
 
@@ -30,6 +32,7 @@ const ALIASES: Record<string, string> = {
   sov: 'start_of_verse', eov: 'end_of_verse', sob: 'start_of_bridge', eob: 'end_of_bridge',
   sot: 'start_of_tab', eot: 'end_of_tab', sog: 'start_of_grid', eog: 'end_of_grid',
   composer: 'composer', lyricist: 'lyricist', time: 'time', tempo: 'tempo',
+  x_strum: 'strum', strumming: 'strum', x_strumming: 'strum',
 };
 
 const DIRECTIVE = /^\s*\{\s*([A-Za-z_]+)\s*(?:[:\s]\s*(.*?))?\s*\}\s*$/;
@@ -57,6 +60,8 @@ export function parseChordPro(source: string): Song {
       if (block) {
         if (block[1] === 'start') start(block[2], value.replace(/^label=["']?|["']$/g, '') || undefined);
         else end();
+      } else if (name === 'strum' && current.type && value) {
+        current.strum = value;
       } else if (name === 'comment') {
         current.lines.push({ kind: 'comment', text: value });
       } else if (value) {

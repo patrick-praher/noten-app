@@ -32,6 +32,23 @@
       }
     </mat-menu>
 
+    <button mat-icon-button [matMenuTriggerFor]="diagramMenu" aria-label="Griffbilder und Schlagmuster" matTooltip="Griffbilder"
+            [class.on]="view().diagrams !== 'off'"><mat-icon>{{ view().diagrams === 'piano' ? 'piano' : 'grid_on' }}</mat-icon></button>
+    <mat-menu #diagramMenu="matMenu">
+      <button mat-menu-item (click)="setDiagrams('guitar')">
+        <mat-icon>{{ view().diagrams === 'guitar' ? 'check' : 'grid_on' }}</mat-icon> Gitarre
+      </button>
+      <button mat-menu-item (click)="setDiagrams('piano')">
+        <mat-icon>{{ view().diagrams === 'piano' ? 'check' : 'piano' }}</mat-icon> Klavier
+      </button>
+      @if (view().diagrams !== 'off') {
+        <button mat-menu-item (click)="toggleLargeDiagrams()">
+          <mat-icon>{{ view().largeDiagrams ? 'zoom_out' : 'zoom_in' }}</mat-icon> {{ view().largeDiagrams ? 'Kleinere' : 'Größere' }} Griffbilder
+        </button>
+        <button mat-menu-item (click)="setDiagrams('off')"><mat-icon>visibility_off</mat-icon> Ausblenden</button>
+      }
+    </mat-menu>
+
     <button mat-icon-button [matMenuTriggerFor]="moreMenu" aria-label="Darstellung"><mat-icon>text_fields</mat-icon></button>
     <mat-menu #moreMenu="matMenu">
       <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -- not a control: keeps the menu open while its toggles are used -->
@@ -72,8 +89,14 @@
     @if (p.soundingKey && (local().transpose || p.songCapo)) { · klingt in <strong>{{ p.soundingKey }}</strong> }
     @if (p.capo) { · Griffe in <strong>{{ p.shapeKey }}</strong> mit Capo {{ p.capo }} }
   </p>
+  @if (view().diagrams !== 'off') {
+    <app-chord-panel [instrument]="view().diagrams === 'piano' ? 'piano' : 'guitar'" [guitarChords]="p.guitarChords"
+                     [pianoChords]="p.pianoChords" [capo]="p.capo" [large]="view().largeDiagrams"
+                     [strum]="strum()" [songStrum]="songStrum()" [beats]="beats()" [tempo]="tempo()"
+                     (strumChange)="setStrum($event)" />
+  }
   <div #scroller class="scroller" [class.two]="view().columns === 2" [style.font-size.rem]="view().fontSize">
-    <app-song-view [song]="p.song" />
+    <app-song-view [song]="p.song" [beats]="beats()" />
   </div>
   <div class="turn">
     <button mat-icon-button (click)="scroll(-1)" aria-label="Zurück"><mat-icon>keyboard_arrow_up</mat-icon></button>

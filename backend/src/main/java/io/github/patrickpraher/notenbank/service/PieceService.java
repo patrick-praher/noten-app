@@ -16,6 +16,7 @@ import jakarta.ws.rs.NotFoundException;
 import org.jboss.logging.Logger;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Locale;
 import java.util.List;
@@ -128,6 +129,21 @@ public class PieceService {
             result.removeIf(v -> drop.contains(v.toLowerCase(Locale.ROOT)));
         }
         return result;
+    }
+
+    /** Without touching the version: an open editor can still save. */
+    @Transactional
+    public void setFavourite(UUID id, boolean favourite) {
+        if (PieceEntity.update("favourite = ?1 where id = ?2 and owner = ?3", favourite, id, user.id()) == 0) {
+            throw new NotFoundException("Piece " + id + " not found");
+        }
+    }
+
+    @Transactional
+    public void played(UUID id) {
+        if (PieceEntity.update("lastPlayedAt = ?1 where id = ?2 and owner = ?3", Instant.now(), id, user.id()) == 0) {
+            throw new NotFoundException("Piece " + id + " not found");
+        }
     }
 
     @Transactional

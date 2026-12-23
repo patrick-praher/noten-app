@@ -36,6 +36,8 @@ tags:
     description: |
       How a user views pieces: settings per piece (transposition, capo, last page, display mode …)
       and defaults for all pieces. Pedal key bindings stay on the device.
+  - name: Collections
+    description: Saved library searches (smart collections) of a user
   - name: Setlists
     description: Ordered lists of pieces for a gig, rehearsal or service, played one after another
   - name: Auth
@@ -62,6 +64,8 @@ paths:
         - { name: key, in: query, schema: { type: string } }
         - { name: yearFrom, in: query, schema: { type: integer, format: int32 } }
         - { name: yearTo, in: query, schema: { type: integer, format: int32 } }
+        - { name: favourite, in: query, description: Only favourites, schema: { type: boolean } }
+        - { name: played, in: query, description: Only pieces that were played at least once, schema: { type: boolean } }
         - name: sort
           in: query
           schema: { $ref: '#/components/schemas/PieceSort' }
@@ -156,6 +160,90 @@ paths:
     delete:
       tags: [Pieces]
       operationId: deletePiece
+      responses:
+        '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /pieces/{pieceId}/favourite:
+    parameters:
+      - $ref: '#/components/parameters/PieceId'
+    put:
+      tags: [Pieces]
+      operationId: addFavourite
+      summary: Mark the piece as a favourite (does not change its version)
+      responses:
+        '204': { description: Marked }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Pieces]
+      operationId: removeFavourite
+      responses:
+        '204': { description: Unmarked }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /pieces/{pieceId}/played:
+    parameters:
+      - $ref: '#/components/parameters/PieceId'
+    post:
+      tags: [Pieces]
+      operationId: recordPlayed
+      summary: The piece was opened for playing now (for "recently played"; does not change its version)
+      responses:
+        '204': { description: Recorded }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /collections:
+    get:
+      tags: [Collections]
+      operationId: listCollections
+      summary: The user's saved searches, by name
+      responses:
+        '200':
+          description: The collections
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Collection' }
+    post:
+      tags: [Collections]
+      operationId: createCollection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CollectionInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Collection' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /collections/{collectionId}:
+    parameters:
+      - { name: collectionId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [Collections]
+      operationId: updateCollection
+      summary: Rename it or change its search
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CollectionInput' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Collection' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Collections]
+      operationId: deleteCollection
       responses:
         '204': { description: Deleted }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -764,10 +852,11 @@ components:
             createdAt: { type: string, format: date-time }
             updatedAt: { type: string, format: date-time }
             lastPlayedAt: { type: string, format: date-time }
+            favourite: { type: boolean }
 
     PieceSummary:
       type: object
-      required: [id, title, type]
+      required: [id, title, type, favourite]
       properties:
         id: { type: string, format: uuid }
         type: { $ref: '#/components/schemas/PieceType' }
@@ -783,6 +872,8 @@ components:
           description: First sheet file, used for the thumbnail
           type: string
           format: uuid
+        favourite: { type: boolean }
+        lastPlayedAt: { type: string, format: date-time }
 
     PiecePage:
       type: object
@@ -950,6 +1041,39 @@ components:
         diagrams: { type: string, enum: ['off', guitar, piano] }
         largeDiagrams: { type: boolean }
         updatedAt: { type: string, format: date-time, readOnly: true, description: Empty when never saved }
+
+    CollectionFilter:
+      description: A library search as in listPieces; missing values mean "any".
+      type: object
+      properties:
+        q: { type: string, maxLength: 200 }
+        type: { $ref: '#/components/schemas/PieceType' }
+        instrument: { $ref: '#/components/schemas/Instrument' }
+        artist: { type: string, maxLength: 300 }
+        composer: { type: string, maxLength: 300 }
+        genre: { type: string, maxLength: 100 }
+        tag: { type: string, maxLength: 100 }
+        key: { type: string, maxLength: 4 }
+        yearFrom: { type: integer, format: int32 }
+        yearTo: { type: integer, format: int32 }
+        favourite: { type: boolean }
+        played: { type: boolean }
+        sort: { $ref: '#/components/schemas/PieceSort' }
+
+    CollectionInput:
+      type: object
+      required: [name, filter]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        filter: { $ref: '#/components/schemas/CollectionFilter' }
+
+    Collection:
+      allOf:
+        - $ref: '#/components/schemas/CollectionInput'
+        - type: object
+          required: [id]
+          properties:
+            id: { type: string, format: uuid }
 
     SetlistSummary:
       type: object

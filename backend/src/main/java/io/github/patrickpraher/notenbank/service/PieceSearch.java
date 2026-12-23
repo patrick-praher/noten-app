@@ -44,7 +44,7 @@ public class PieceSearch {
 
     public record Criteria(String q, PieceType type, Instrument instrument, String artist, String composer,
                            String genre, String tag, String key, Integer yearFrom, Integer yearTo,
-                           PieceSort sort, int page, int size) {
+                           Boolean favourite, Boolean played, PieceSort sort, int page, int size) {
     }
 
     public PiecePage search(Criteria c) {
@@ -87,6 +87,13 @@ public class PieceSearch {
         if (c.yearTo() != null) {
             where.append(" and p.release_year <= :yearTo");
             params.put("yearTo", c.yearTo());
+        }
+
+        if (Boolean.TRUE.equals(c.favourite())) {
+            where.append(" and p.favourite");
+        }
+        if (Boolean.TRUE.equals(c.played())) {
+            where.append(" and p.last_played_at is not null");
         }
 
         List<String> tokens = tokenize(c.q());

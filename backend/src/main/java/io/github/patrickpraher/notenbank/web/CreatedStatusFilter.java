@@ -1,5 +1,6 @@
 package io.github.patrickpraher.notenbank.web;
 
+import io.github.patrickpraher.notenbank.api.model.Collection;
 import io.github.patrickpraher.notenbank.api.model.Piece;
 import io.github.patrickpraher.notenbank.api.model.Setlist;
 import jakarta.ws.rs.container.ContainerResponseContext;
@@ -15,7 +16,7 @@ import java.util.Set;
  */
 public class CreatedStatusFilter {
 
-    private static final Set<String> CREATE_OPERATIONS = Set.of("createPiece", "createSetlist");
+    private static final Set<String> CREATE_OPERATIONS = Set.of("createPiece", "createSetlist", "createCollection");
     private static final Set<String> ACCEPTED_OPERATIONS = Set.of("extractMetadata");
 
     @ServerResponseFilter
@@ -27,6 +28,8 @@ public class CreatedStatusFilter {
                 response.getHeaders().putSingle("Location", uri.getAbsolutePathBuilder().path(p.getId().toString()).build());
             } else if (response.getEntity() instanceof Setlist s) {
                 response.getHeaders().putSingle("Location", uri.getAbsolutePathBuilder().path(s.getId().toString()).build());
+            } else if (response.getEntity() instanceof Collection c) {
+                response.getHeaders().putSingle("Location", uri.getAbsolutePathBuilder().path(c.getId().toString()).build());
             }
         } else if (response.getStatus() == 200 && resource.getResourceMethod() != null
                 && ACCEPTED_OPERATIONS.contains(resource.getResourceMethod().getName())) {

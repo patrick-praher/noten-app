@@ -47,4 +47,11 @@ describe('playback', () => {
   it('can force sharps', () => {
     expect(chordsOfResult(playback(song, undefined, 3, null, 'sharp'))).toEqual(['A#', 'F/A', 'Gm', 'D#']);
   });
+
+  it('lists each chord once: shapes for the guitar, sounding chords for the piano', () => {
+    const repeated = parseChordPro('{capo: 2}\n[G]One [D]two [G]three [N.C.]four [Em]five');
+    const p = playback(repeated, undefined, 0, null, 'auto');
+    expect(p.guitarChords).toEqual(['G', 'D', 'Em']);
+    expect(p.pianoChords).toEqual(['A', 'E', 'F#m']);
+  });
 });

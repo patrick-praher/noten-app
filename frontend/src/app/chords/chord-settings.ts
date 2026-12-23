@@ -1,5 +1,6 @@
 import { effect, Injectable, signal } from '@angular/core';
 import { Accidentals } from './chord';
+import type { Instrument } from './chord-panel';
 
 /** How a chord sheet is played: transposition, capo and spelling. */
 export interface PieceChordSettings {
@@ -7,10 +8,12 @@ export interface PieceChordSettings {
   /** null = take the capo from the song ({capo} directive) */
   capo: number | null;
   accidentals: Accidentals;
+  /** strumming pattern: null = the song's own, '' = none */
+  strum: string | null;
 }
 
 const PREFIX = 'notenbank.chords.';
-export const DEFAULT_PIECE_SETTINGS: PieceChordSettings = { transpose: 0, capo: null, accidentals: 'auto' };
+export const DEFAULT_PIECE_SETTINGS: PieceChordSettings = { transpose: 0, capo: null, accidentals: 'auto', strum: null };
 
 function load<T>(key: string, fallback: T): T {
   try {
@@ -27,7 +30,13 @@ function load<T>(key: string, fallback: T): T {
  */
 @Injectable({ providedIn: 'root' })
 export class ChordSettings {
-  readonly view = signal(load('view', { fontSize: 1.2, columns: 1 as 1 | 2 }));
+  readonly view = signal(load('view', {
+    fontSize: 1.2,
+    columns: 1 as 1 | 2,
+    /** accompaniment bar with strumming pattern and chord diagrams */
+    diagrams: 'off' as 'off' | Instrument,
+    largeDiagrams: false,
+  }));
 
   constructor() {
     effect(() => localStorage.setItem(PREFIX + 'view', JSON.stringify(this.view())));

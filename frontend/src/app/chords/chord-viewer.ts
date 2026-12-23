@@ -16,7 +16,9 @@ import { Accidentals, suggestCapo } from './chord';
 import { ChordSettings, DEFAULT_PIECE_SETTINGS, PieceChordSettings } from './chord-settings';
 import { parseChordPro, Song } from './chordpro';
 import { playback } from './playback';
+import { ChordPanel, Instrument } from './chord-panel';
 import { SongView } from './song-view';
+import { beatsOf } from './strum';
 
 const FONT_SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.35, 1.5, 1.7, 1.9, 2.2];
 const COLUMN_GAP = 48;
@@ -26,7 +28,7 @@ const COLUMN_GAP = 48;
   selector: 'app-chord-viewer',
   imports: [
     RouterLink, MatButtonModule, MatButtonToggleModule, MatIconModule, MatMenuModule, MatProgressBarModule,
-    MatSnackBarModule, MatTooltipModule, SongView,
+    MatSnackBarModule, MatTooltipModule, SongView, ChordPanel,
   ],
   templateUrl: './chord-viewer.html',
   styleUrl: './chord-viewer.scss',
@@ -62,6 +64,12 @@ export class ChordViewer {
     const p = this.playback();
     return p ? suggestCapo(p.soundingChords) : null;
   });
+  /** beats per bar and tempo for the strumming pattern */
+  readonly beats = computed(() => beatsOf(this.piece()?.timeSignature ?? this.source()?.meta['time']));
+  readonly tempo = computed(() => this.piece()?.tempo ?? (Number(this.source()?.meta['tempo']) || undefined));
+  readonly songStrum = computed(() => this.source()?.meta['strum']);
+  readonly strum = computed(() => this.local().strum ?? this.songStrum() ?? '');
+
   readonly changed = computed(() => {
     const s = this.local();
     return s.transpose !== 0 || s.capo !== null || s.accidentals !== 'auto';
@@ -110,8 +118,21 @@ export class ChordViewer {
     this.local.update((s) => ({ ...s, accidentals }));
   }
 
+  /** Back to the original key and capo; the chosen strumming pattern stays */
   reset(): void {
-    this.local.set(DEFAULT_PIECE_SETTINGS);
+    this.local.update((s) => ({ ...DEFAULT_PIECE_SETTINGS, strum: s.strum }));
+  }
+
+  setDiagrams(diagrams: 'off' | Instrument): void {
+    this.view.update((v) => ({ ...v, diagrams }));
+  }
+
+  toggleLargeDiagrams(): void {
+    this.view.update((v) => ({ ...v, largeDiagrams: !v.largeDiagrams }));
+  }
+
+  setStrum(strum: string | null): void {
+    this.local.update((s) => ({ ...s, strum }));
   }
 
   fontSize(delta: number): void {

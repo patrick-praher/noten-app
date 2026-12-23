@@ -25,6 +25,9 @@ public class UserPreferencesEntity extends PanacheEntityBase {
     public String diagrams;
     @Column(name = "large_diagrams")
     public Boolean largeDiagrams;
+
+    @Column(name = "night_mode")
+    public Boolean nightMode;
     @Column(name = "updated_at", nullable = false)
     public Instant updatedAt;
 }

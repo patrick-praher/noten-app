@@ -330,7 +330,7 @@
     "8306323491529631178": "Full screen",
     "2347888978451698237": "Exit full screen",
     "4728525257317174639": "Page",
-    "4065843462033947843": "Pedal & controls",
+    "8931288742688330538": "Pedal",
     "5187161728029411756": "Bluetooth pedals work like a keyboard. Tap “Learn key” and then press the pedal.",
     "7649327575606953083": "Press the pedal…",
     "192181613469263377": "Learn key",
@@ -338,8 +338,19 @@
     "8661312395880074584": "Default keys",
     "8083391831948496616": "View of this piece: {$INTERPOLATION}",
     "1582787119432610251": "Use for all pieces",
+    "1051308128593041376": "Night mode: light music on dark",
+    "2762203718149746315": "Half-page turns",
+    "6968614459565060160": "The top half of the next page comes first, the end of this page stays at the bottom.",
+    "220303861129388233": "Only in the “One page” view.",
+    "1072667144191343896": "Crop margins",
+    "4794766224122041759": "Detect automatically",
+    "2557852148119515329": "Don't crop",
     "1275699503709676152": "Tap: left third back, right third forward, middle shows the bar. Swiping turns pages too.",
     "2709148953780297058": "Remove key {$key}",
+    "7729339462879047946": "Top",
+    "6261398890082020172": "Bottom",
+    "7565716024468232322": "Left",
+    "2593178093887078258": "Right",
     "8452743869306311909": "Automatic (portrait: 1 page, landscape: 2 pages)",
     "7291377625985665949": "One page",
     "3558895737555120310": "Two pages",
@@ -348,6 +359,8 @@
     "4894945935916711487": "The sheet music could not be loaded.",
     "3119411082310982119": "The page could not be shown.",
     "135348361569826093": "End",
-    "7268971157989182962": "Start"
+    "7268971157989182962": "Start",
+    "3514414027505677582": "No white margins found",
+    "2014753882128344331": "The margins could not be detected"
   }
 }

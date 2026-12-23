@@ -21,11 +21,22 @@ export interface Prefs {
   chordColumns: 1 | 2;
   diagrams: Diagrams;
   largeDiagrams: boolean;
+  /** sheet music light on dark */
+  nightMode: boolean;
 }
 
 export const DEFAULT_PREFS: Prefs = {
   displayMode: 'auto', autoFullscreen: true, chordFontSize: 1.2, chordColumns: 1, diagrams: 'off', largeDiagrams: false,
+  nightMode: false,
 };
+
+/** Margins cut off every page, as parts of the page width/height */
+export interface Crop {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
 
 export interface PieceView {
   transpose: number;
@@ -41,11 +52,14 @@ export interface PieceView {
   fontSize: number | null;
   /** auto-scroll: seconds from top to bottom, null = estimated */
   scrollDuration: number | null;
+  /** half-page turns (one-page view) */
+  halfPage: boolean;
+  crop: Crop | null;
 }
 
 export const DEFAULT_PIECE_VIEW: PieceView = {
   transpose: 0, capo: null, accidentals: 'auto', strum: null, lastPage: 0, displayMode: null, fontSize: null,
-  scrollDuration: null,
+  scrollDuration: null, halfPage: false, crop: null,
 };
 
 // ---- conversion (the API leaves out what is default) ---------------------------------------
@@ -58,6 +72,7 @@ export function prefsFromApi(p: UserPreferences): Prefs {
     chordColumns: p.chordColumns === 2 ? 2 : 1,
     diagrams: (p.diagrams as Diagrams | undefined) ?? DEFAULT_PREFS.diagrams,
     largeDiagrams: p.largeDiagrams ?? DEFAULT_PREFS.largeDiagrams,
+    nightMode: p.nightMode ?? DEFAULT_PREFS.nightMode,
   };
 }
 
@@ -69,6 +84,7 @@ export function prefsToApi(p: Prefs): UserPreferences {
     chordColumns: p.chordColumns,
     diagrams: p.diagrams as UserPreferencesDiagramsEnum,
     largeDiagrams: p.largeDiagrams,
+    nightMode: p.nightMode,
   };
 }
 
@@ -82,6 +98,8 @@ export function pieceViewFromApi(s: PieceSettings): PieceView {
     displayMode: (s.displayMode as DisplayMode | undefined) ?? null,
     fontSize: s.fontSize ?? null,
     scrollDuration: s.scrollDuration ?? null,
+    halfPage: s.halfPage ?? false,
+    crop: s.crop ?? null,
   };
 }
 
@@ -95,6 +113,8 @@ export function pieceViewToApi(v: PieceView): PieceSettings {
     displayMode: (v.displayMode as ApiDisplayMode | null) ?? undefined,
     fontSize: v.fontSize ?? undefined,
     scrollDuration: v.scrollDuration ?? undefined,
+    halfPage: v.halfPage || undefined,
+    crop: v.crop && (v.crop.top || v.crop.right || v.crop.bottom || v.crop.left) ? v.crop : undefined,
   };
 }
 

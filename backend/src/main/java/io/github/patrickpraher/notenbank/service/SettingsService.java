@@ -1,5 +1,6 @@
 package io.github.patrickpraher.notenbank.service;
 
+import io.github.patrickpraher.notenbank.api.model.Crop;
 import io.github.patrickpraher.notenbank.api.model.DisplayMode;
 import io.github.patrickpraher.notenbank.api.model.PieceSettings;
 import io.github.patrickpraher.notenbank.api.model.UserPreferences;
@@ -48,6 +49,12 @@ public class SettingsService {
         e.displayMode = in.getDisplayMode() == null ? null : in.getDisplayMode().toString();
         e.fontSize = in.getFontSize();
         e.scrollDuration = in.getScrollDuration();
+        e.halfPage = in.getHalfPage();
+        Crop crop = in.getCrop();
+        e.cropTop = crop == null ? null : crop.getTop();
+        e.cropRight = crop == null ? null : crop.getRight();
+        e.cropBottom = crop == null ? null : crop.getBottom();
+        e.cropLeft = crop == null ? null : crop.getLeft();
         e.updatedAt = Instant.now();
         e.persist();
         return toApi(e);
@@ -72,6 +79,7 @@ public class SettingsService {
         e.chordColumns = in.getChordColumns();
         e.diagrams = in.getDiagrams() == null ? null : in.getDiagrams().value();
         e.largeDiagrams = in.getLargeDiagrams();
+        e.nightMode = in.getNightMode();
         e.updatedAt = Instant.now();
         e.persist();
         return toApi(e);
@@ -85,6 +93,9 @@ public class SettingsService {
                 .displayMode(e.displayMode == null ? null : DisplayMode.fromValue(e.displayMode))
                 .fontSize(e.fontSize)
                 .scrollDuration(e.scrollDuration)
+                .halfPage(e.halfPage)
+                .crop(e.cropTop == null ? null
+                        : new Crop().top(e.cropTop).right(e.cropRight).bottom(e.cropBottom).left(e.cropLeft))
                 .updatedAt(e.updatedAt.atOffset(ZoneOffset.UTC));
     }
 
@@ -94,6 +105,7 @@ public class SettingsService {
                 .autoFullscreen(e.autoFullscreen).chordFontSize(e.chordFontSize).chordColumns(e.chordColumns)
                 .diagrams(e.diagrams == null ? null : UserPreferences.DiagramsEnum.fromValue(e.diagrams))
                 .largeDiagrams(e.largeDiagrams)
+                .nightMode(e.nightMode)
                 .updatedAt(e.updatedAt.atOffset(ZoneOffset.UTC));
     }
 }

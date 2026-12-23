@@ -1028,6 +1028,8 @@ components:
         displayMode: { $ref: '#/components/schemas/DisplayMode' }
         fontSize: { type: number, format: float, minimum: 0.5, maximum: 4, description: Chord sheet text size in rem }
         scrollDuration: { type: integer, format: int32, minimum: 10, maximum: 3600, description: 'Auto-scroll: seconds from top to bottom' }
+        halfPage: { type: boolean, description: 'Half-page turns: the top half of the next page comes first' }
+        crop: { $ref: '#/components/schemas/Crop' }
         updatedAt: { type: string, format: date-time, readOnly: true, description: Empty when never saved }
 
     UserPreferences:
@@ -1040,7 +1042,18 @@ components:
         chordColumns: { type: integer, format: int32, minimum: 1, maximum: 2 }
         diagrams: { type: string, enum: ['off', guitar, piano] }
         largeDiagrams: { type: boolean }
+        nightMode: { type: boolean, description: Sheet music inverted (light on dark) }
         updatedAt: { type: string, format: date-time, readOnly: true, description: Empty when never saved }
+
+    Crop:
+      description: Margins cut off every page of a piece, as parts of the page width/height
+      type: object
+      required: [top, right, bottom, left]
+      properties:
+        top: { type: number, format: float, minimum: 0, maximum: 0.4 }
+        right: { type: number, format: float, minimum: 0, maximum: 0.4 }
+        bottom: { type: number, format: float, minimum: 0, maximum: 0.4 }
+        left: { type: number, format: float, minimum: 0, maximum: 0.4 }
 
     CollectionFilter:
       description: A library search as in listPieces; missing values mean "any".

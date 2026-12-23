@@ -66,6 +66,8 @@
       }
     </mat-menu>
 
+    <button mat-icon-button (click)="openTuner()" i18n-aria-label aria-label="Stimmgerät" i18n-matTooltip matTooltip="Stimmgerät"><mat-icon>graphic_eq</mat-icon></button>
+
     <button mat-icon-button [matMenuTriggerFor]="moreMenu" i18n-aria-label aria-label="Darstellung"><mat-icon>text_fields</mat-icon></button>
     <mat-menu #moreMenu="matMenu">
       <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -- not a control: keeps the menu open while its toggles are used -->

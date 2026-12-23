@@ -11,6 +11,9 @@
       @if (offline.pending()) { <small>· {{ offline.pending() }}</small> }
     </span>
   }
+  <button mat-icon-button (click)="openTuner()" i18n-aria-label aria-label="Stimmgerät" i18n-title title="Stimmgerät">
+    <mat-icon>graphic_eq</mat-icon>
+  </button>
   @if (auth.user()?.authEnabled) {
     <button mat-button [matMenuTriggerFor]="menu" class="user">
       <mat-icon>account_circle</mat-icon> {{ auth.user()?.name }}

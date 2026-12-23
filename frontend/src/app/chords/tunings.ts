@@ -13,6 +13,8 @@ export interface TuningInfo {
   label: string;
   /** open strings, lowest (left in the diagram) first, as pitch classes */
   strings: number[];
+  /** the same as MIDI note numbers (for the tuner) */
+  midi: number[];
   /** short form under the diagrams, e.g. "D A D G A D" */
   notes: string;
   source: 'guitar' | 'ukulele' | 'generated';
@@ -20,18 +22,24 @@ export interface TuningInfo {
   shift: number;
 }
 
-const pcs = (notes: string) => notes.split(' ').map(semitone);
+/** MIDI numbers of note names with octave, e.g. "E2 A2 D3" */
+const midi = (notes: string) => notes.split(' ').map((n) => {
+  const m = /^([A-G][b#]?)(-?\d)$/.exec(n);
+  return m ? semitone(m[1]) + 12 * (Number(m[2]) + 1) : NaN;
+});
+
+function tuning(id: Tuning, label: string, notes: string, source: TuningInfo['source'], shift = 0): TuningInfo {
+  const strings = midi(notes);
+  return { id, label, notes: notes.replace(/-?\d/g, ''), midi: strings, strings: strings.map((m) => m % 12), source, shift };
+}
 
 export const TUNINGS: TuningInfo[] = [
-  { id: Tuning.STANDARD, label: $localize`Gitarre (Standard)`, notes: 'E A D G B E', strings: pcs('E A D G B E'), source: 'guitar', shift: 0 },
-  { id: Tuning.DROP_D, label: 'Drop D', notes: 'D A D G B E', strings: pcs('D A D G B E'), source: 'generated', shift: 0 },
-  { id: Tuning.DADGAD, label: 'DADGAD', notes: 'D A D G A D', strings: pcs('D A D G A D'), source: 'generated', shift: 0 },
-  { id: Tuning.OPEN_G, label: 'Open G', notes: 'D G D G B D', strings: pcs('D G D G B D'), source: 'generated', shift: 0 },
-  {
-    id: Tuning.HALF_STEP_DOWN, label: $localize`Halbton tiefer gestimmt`, notes: 'Eb Ab Db Gb Bb Eb', strings: pcs('Eb Ab Db Gb Bb Eb'),
-    source: 'guitar', shift: 1,
-  },
-  { id: Tuning.UKULELE, label: 'Ukulele', notes: 'G C E A', strings: pcs('G C E A'), source: 'ukulele', shift: 0 },
+  tuning(Tuning.STANDARD, $localize`Gitarre (Standard)`, 'E2 A2 D3 G3 B3 E4', 'guitar'),
+  tuning(Tuning.DROP_D, 'Drop D', 'D2 A2 D3 G3 B3 E4', 'generated'),
+  tuning(Tuning.DADGAD, 'DADGAD', 'D2 A2 D3 G3 A3 D4', 'generated'),
+  tuning(Tuning.OPEN_G, 'Open G', 'D2 G2 D3 G3 B3 D4', 'generated'),
+  tuning(Tuning.HALF_STEP_DOWN, $localize`Halbton tiefer gestimmt`, 'Eb2 Ab2 Db3 Gb3 Bb3 Eb4', 'guitar', 1),
+  tuning(Tuning.UKULELE, 'Ukulele', 'G4 C4 E4 A4', 'ukulele'),
 ];
 
 export function tuningInfo(id: Tuning | null | undefined): TuningInfo {

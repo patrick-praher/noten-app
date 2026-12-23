@@ -93,6 +93,15 @@ test.describe('touch targets', () => {
     expect(await smallTargets(page)).toEqual([]);
   });
 
+  test('tuner dialog', async ({ page }) => {
+    await page.goto(PAGES['library']);
+    await page.getByRole('button', { name: 'Stimmgerät' }).click();
+    await expect(page.getByRole('heading', { name: 'Stimmgerät' })).toBeVisible();
+    // no microphone in the test browser: the message or the waiting gauge, never an error
+    await expect(page.getByText(/Mikrofon|Spiel einen Ton/)).toBeVisible();
+    expect(await smallTargets(page)).toEqual([]);
+  });
+
   test('metronome panel and indicator', async ({ page }) => {
     await page.goto(PAGES['sheet']);
     await ready['sheet'](page);

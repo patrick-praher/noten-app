@@ -7,6 +7,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { filter, take } from 'rxjs';
 import { OfflineStore } from './shared/offline';
+import { MatDialog } from '@angular/material/dialog';
 import { Auth } from './auth/auth';
 import { AppUpdate } from './shared/app-update';
 import { currentLanguage, Language, LANGUAGES, switchLanguage } from './shared/language';
@@ -23,6 +24,7 @@ export class App {
   readonly offline = inject(OfflineStore);
   readonly offlineHint = () => $localize`Ohne Internet: offline verfügbare Stücke und Setlists gehen weiter, Änderungen der Ansicht werden später übertragen.`;
   private readonly snack = inject(MatSnackBar);
+  private readonly dialog = inject(MatDialog);
   readonly languages = LANGUAGES;
   readonly language = currentLanguage();
 
@@ -49,6 +51,12 @@ export class App {
 
   setLanguage(lang: Language): void {
     switchLanguage(lang);
+  }
+
+  /** loaded when first used: keeps the pitch detection out of the start bundle */
+  async openTuner(): Promise<void> {
+    const { TunerDialog } = await import('./shared/tuner');
+    this.dialog.open(TunerDialog, { autoFocus: false });
   }
 
   logout(): void {

@@ -18,6 +18,7 @@ import {
 import { thumbnailUrl } from '../shared/urls';
 import { INSTRUMENT_LABELS, SORT_LABELS, TYPE_LABELS } from '../shared/labels';
 import { BulkEdit } from './bulk-edit';
+import { AddToSetlist } from '../setlists/add-to-setlist';
 
 /** Holding a card this long starts selecting */
 const LONG_PRESS_MS = 500;
@@ -38,7 +39,7 @@ const PAGE_SIZE = 48;
   selector: 'app-library',
   imports: [
     RouterLink, FormsModule, MatButtonModule, MatButtonToggleModule, MatFormFieldModule, MatIconModule,
-    MatInputModule, MatProgressBarModule, MatSelectModule, MatSnackBarModule, BulkEdit,
+    MatInputModule, MatProgressBarModule, MatSelectModule, MatSnackBarModule, BulkEdit, AddToSetlist,
   ],
   host: { '(document:keydown.escape)': 'stopSelecting()' },
   templateUrl: './library.html',

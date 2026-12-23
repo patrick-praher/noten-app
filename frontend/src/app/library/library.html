@@ -103,6 +103,7 @@
       <span class="selection-count" aria-live="polite">{{ selected().size }} ausgewählt</span>
       <span class="spacer"></span>
       <button mat-button (click)="selectAll()">Alle {{ items().length }}</button>
+      <app-add-to-setlist [pieceIds]="selectedIds()" (added)="stopSelecting()" />
       <button mat-flat-button (click)="bulkOpen.set(true)" [disabled]="selected().size === 0">
         <mat-icon>edit</mat-icon> Bearbeiten
       </button>

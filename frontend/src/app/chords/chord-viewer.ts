@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, computed, effect, inject, input, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
@@ -18,6 +18,9 @@ import { parseChordPro, Song } from './chordpro';
 import { playback } from './playback';
 import { ChordPanel, Instrument } from './chord-panel';
 import { SongView } from './song-view';
+import { AddToSetlist } from '../setlists/add-to-setlist';
+import { SetlistBar } from '../setlists/setlist-bar';
+import { SetlistPlay } from '../setlists/setlist-play';
 import { beatsOf } from './strum';
 
 const FONT_SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.35, 1.5, 1.7, 1.9, 2.2];
@@ -28,7 +31,7 @@ const COLUMN_GAP = 48;
   selector: 'app-chord-viewer',
   imports: [
     RouterLink, MatButtonModule, MatButtonToggleModule, MatIconModule, MatMenuModule, MatProgressBarModule,
-    MatSnackBarModule, MatTooltipModule, SongView, ChordPanel,
+    MatSnackBarModule, MatTooltipModule, SongView, ChordPanel, SetlistBar, AddToSetlist,
   ],
   templateUrl: './chord-viewer.html',
   styleUrl: './chord-viewer.scss',
@@ -47,6 +50,11 @@ export class ChordViewer {
 
   /** Route parameter */
   readonly id = input.required<string>();
+  /** Query parameters while playing a setlist (see SetlistPlay) */
+  readonly setlist = input<string>();
+  readonly entry = input<string>();
+  readonly at = input<string>();
+  readonly play = inject(SetlistPlay);
 
   readonly piece = signal<Piece | undefined>(undefined);
   readonly source = signal<Song | undefined>(undefined);
@@ -81,6 +89,11 @@ export class ChordViewer {
   constructor() {
     effect(() => this.load(this.id()));
     effect(() => {
+      const setlist = this.setlist();
+      const entry = this.entry();
+      untracked(() => void this.play.sync(setlist, entry));
+    });
+    effect(() => {
       const id = this.piece()?.id;
       if (id) this.settings.saveForPiece(id, this.local());
     });
@@ -94,6 +107,8 @@ export class ChordViewer {
       next: ([piece, sheet]) => {
         this.piece.set(piece);
         this.source.set(parseChordPro(sheet.source));
+        // coming back from the next piece of a setlist: start at the end of this one
+        if (untracked(this.at) === 'end') setTimeout(() => this.scrollToEnd());
       },
       error: (e: HttpErrorResponse) => {
         if (e.status === 404) {
@@ -151,11 +166,25 @@ export class ChordViewer {
   scroll(direction: 1 | -1): void {
     const el = this.scroller()?.nativeElement;
     if (!el) return;
+    // at the end (or start) of the song the pedal continues in the setlist
+    if (this.atEdge(el, direction) && this.play.go(direction)) return;
     if (this.view().columns === 2) {
       el.scrollBy({ left: direction * (el.clientWidth + COLUMN_GAP), behavior: 'smooth' });
     } else {
       el.scrollBy({ top: direction * el.clientHeight * 0.85, behavior: 'smooth' });
     }
+  }
+
+  private atEdge(el: HTMLElement, direction: 1 | -1): boolean {
+    if (this.view().columns === 2) {
+      return direction > 0 ? el.scrollLeft + el.clientWidth >= el.scrollWidth - 2 : el.scrollLeft <= 2;
+    }
+    return direction > 0 ? el.scrollTop + el.clientHeight >= el.scrollHeight - 2 : el.scrollTop <= 2;
+  }
+
+  private scrollToEnd(): void {
+    const el = this.scroller()?.nativeElement;
+    el?.scrollTo({ top: el.scrollHeight, left: el.scrollWidth });
   }
 
   onKey(event: KeyboardEvent): void {

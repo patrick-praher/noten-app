@@ -5,3 +5,6 @@ main { flex: 1; overflow: auto; }
 .spacer { flex: 1; }
 .user { max-width: 50vw; overflow: hidden; text-overflow: ellipsis; }
 .menu-info { padding: 8px 16px; color: var(--mat-sys-on-surface-variant); font-size: .85rem; }
+.nav { margin-left: 24px; display: flex; gap: 4px;
+  a.active { background: var(--mat-sys-secondary-container); color: var(--mat-sys-on-secondary-container); } }
+@media (max-width: 600px) { .brand span, .nav { margin-left: 8px; } }

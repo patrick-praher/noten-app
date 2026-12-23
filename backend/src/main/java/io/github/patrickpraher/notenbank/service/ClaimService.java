@@ -46,6 +46,8 @@ public class ClaimService {
                 .setParameter("from", from).setParameter("to", newOwner).executeUpdate();
         int pieces = em.createNativeQuery("update piece set owner = :to where owner = :from")
                 .setParameter("from", from).setParameter("to", newOwner).executeUpdate();
+        em.createNativeQuery("update setlist set owner = :to where owner = :from")
+                .setParameter("from", from).setParameter("to", newOwner).executeUpdate();
         em.clear();
         LOG.infof("User %s took over %d pieces created before login was enabled", newOwner, pieces);
         return pieces;

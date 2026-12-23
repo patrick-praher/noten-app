@@ -21,12 +21,12 @@
   }
 
   @if (!menuVisible() && pageCount()) {
-    <div class="page-badge">{{ pageLabel() }}</div>
+    <div class="page-badge">{{ pageLabel() }}@if (play.active() && atLastView()) {@if (play.next(); as next) { · weiter: {{ next.title }} } @else { · Ende der Setlist }}</div>
   }
 
   @if (menuVisible()) {
     <header class="bar top" (pointerdown)="keepMenu()" (pointerup)="scheduleMenuHide()">
-      <a mat-icon-button routerLink="/" aria-label="Zur Bibliothek"><mat-icon>arrow_back</mat-icon></a>
+      <a mat-icon-button [routerLink]="play.backLink()" [attr.aria-label]="play.active() ? 'Zur Setlist' : 'Zur Bibliothek'"><mat-icon>arrow_back</mat-icon></a>
       <div class="title">
         <span>{{ piece()?.title }}</span>
         <small>{{ (piece()?.artists ?? []).concat(piece()?.composers ?? []).join(', ') }}</small>
@@ -39,6 +39,8 @@
           </mat-button-toggle>
         }
       </mat-button-toggle-group>
+      <app-setlist-bar />
+      <app-add-to-setlist [pieceIds]="[id()]" [iconOnly]="true" />
       <button mat-icon-button (click)="toggleSettings()" aria-label="Pedal & Einstellungen" title="Pedal & Einstellungen">
         <mat-icon>settings_remote</mat-icon>
       </button>

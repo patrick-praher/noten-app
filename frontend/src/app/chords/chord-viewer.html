@@ -32,6 +32,9 @@
           @if (c === p.songCapo && c !== 0) { <span class="hint" i18n>· laut Lied</span> }
         </button>
       }
+      <button mat-menu-item role="menuitemcheckbox" [attr.aria-checked]="prefs.value().easyF" (click)="toggleEasyF()" class="option">
+        <mat-icon>{{ prefs.value().easyF ? 'check_box' : 'check_box_outline_blank' }}</mat-icon> <ng-container i18n>F zählt als einfacher Griff</ng-container>
+      </button>
     </mat-menu>
 
     <button mat-icon-button [matMenuTriggerFor]="diagramMenu" i18n-aria-label aria-label="Griffbilder und Schlagmuster" i18n-matTooltip matTooltip="Griffbilder"

@@ -1434,6 +1434,7 @@ components:
         diagrams: { type: string, enum: ['off', guitar, piano] }
         largeDiagrams: { type: boolean }
         leftHanded: { type: boolean, description: Chord diagrams mirrored for left-handed players }
+        easyF: { type: boolean, description: 'The capo suggestion counts F as an easy (open) shape; missing = true' }
         nightMode: { type: boolean, description: Sheet music inverted (light on dark) }
         updatedAt: { type: string, format: date-time, readOnly: true, description: Empty when never saved }
 

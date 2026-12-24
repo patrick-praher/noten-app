@@ -101,6 +101,7 @@ public class SettingsService {
         e.largeDiagrams = in.getLargeDiagrams();
         e.nightMode = in.getNightMode();
         e.leftHanded = in.getLeftHanded();
+        e.easyF = in.getEasyF();
         e.updatedAt = Instant.now();
         e.persist();
         return toApi(e);
@@ -133,6 +134,7 @@ public class SettingsService {
                 .largeDiagrams(e.largeDiagrams)
                 .nightMode(e.nightMode)
                 .leftHanded(e.leftHanded)
+                .easyF(e.easyF)
                 .updatedAt(e.updatedAt.atOffset(ZoneOffset.UTC));
     }
 

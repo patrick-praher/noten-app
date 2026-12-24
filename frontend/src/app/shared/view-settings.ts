@@ -28,11 +28,13 @@ export interface Prefs {
   nightMode: boolean;
   /** chord diagrams mirrored (#27) */
   leftHanded: boolean;
+  /** the capo suggestion counts F as an easy shape */
+  easyF: boolean;
 }
 
 export const DEFAULT_PREFS: Prefs = {
   displayMode: 'auto', autoFullscreen: true, chordFontSize: 1.2, chordColumns: 1, diagrams: 'off', largeDiagrams: false,
-  nightMode: false, leftHanded: false,
+  nightMode: false, leftHanded: false, easyF: true,
 };
 
 /** Margins cut off every page, as parts of the page width/height */
@@ -90,6 +92,7 @@ export function prefsFromApi(p: UserPreferences): Prefs {
     largeDiagrams: p.largeDiagrams ?? DEFAULT_PREFS.largeDiagrams,
     nightMode: p.nightMode ?? DEFAULT_PREFS.nightMode,
     leftHanded: p.leftHanded ?? DEFAULT_PREFS.leftHanded,
+    easyF: p.easyF ?? DEFAULT_PREFS.easyF,
   };
 }
 
@@ -103,6 +106,7 @@ export function prefsToApi(p: Prefs): UserPreferences {
     largeDiagrams: p.largeDiagrams,
     nightMode: p.nightMode,
     leftHanded: p.leftHanded,
+    easyF: p.easyF,
   };
 }
 

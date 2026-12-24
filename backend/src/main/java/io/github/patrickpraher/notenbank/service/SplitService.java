@@ -38,11 +38,13 @@ import java.util.UUID;
 @ApplicationScoped
 public class SplitService {
 
+    private final JobService jobs;
     private final PieceService pieces;
     private final FileStore store;
     private final CurrentUser user;
 
-    public SplitService(PieceService pieces, FileStore store, CurrentUser user) {
+    public SplitService(PieceService pieces, FileStore store, CurrentUser user, JobService jobs) {
+        this.jobs = jobs;
         this.pieces = pieces;
         this.store = store;
         this.user = user;
@@ -148,6 +150,7 @@ public class SplitService {
             piece.files.add(f);
             piece.touch();
             piece.persist();
+            jobs.recognizeText(piece); // its pages for the search
             created.add(piece);
         }
 

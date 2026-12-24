@@ -75,6 +75,15 @@ They are not published through nginx; check them on the host, e.g.
 request per second, answers cached for a day). The backend needs outgoing HTTPS for it. To never
 contact MusicBrainz, set `NOTENBANK_MUSICBRAINZ_ENABLED=false` in the backend's environment.
 
+## Text recognition (OCR)
+
+The backend image includes Tesseract (German and English). In the background it reads the text
+of every page – the PDF's own text, or OCR for scans and photos (at most 30 pages per piece) – so
+the search finds words on the pages; a scanned first page also gives suggestions for title and
+credits. After updating, the whole existing library is read once, one page after another (a few
+seconds per scanned page on a NAS). To switch OCR off, set `NOTENBANK_OCR_ENABLED=false`; the
+limit per piece is `NOTENBANK_OCR_MAX_PAGES`.
+
 ## Backup and restore
 
 Everything lives in `DATA_DIR` (default `./data` next to `compose.yaml`):

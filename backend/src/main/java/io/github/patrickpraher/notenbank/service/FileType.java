@@ -39,6 +39,10 @@ public enum FileType {
         return this == MUSICXML || this == MXL;
     }
 
+    public static boolean isImage(String mimeType) {
+        return PNG.mimeType.equals(mimeType) || JPEG.mimeType.equals(mimeType);
+    }
+
     public static boolean isMusicXml(String mimeType) {
         return MUSICXML.mimeType.equals(mimeType) || MXL.mimeType.equals(mimeType);
     }

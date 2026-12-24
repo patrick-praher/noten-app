@@ -60,7 +60,7 @@ docs/           requirements, ADRs, user docs
 - File storage: abstraction `FileStore` with two implementations: local filesystem
   (default) and S3-compatible (MinIO). Files addressed by content hash (SHA-256) → dedup.
 - PDF processing: **Apache PDFBox** (metadata, text layer, page count, thumbnail rendering).
-- OCR (advanced): **Tesseract** via Tess4J, run asynchronously.
+- OCR (advanced): **Tesseract** (command line program in the backend image), run asynchronously.
 - Async jobs: Quarkus scheduler / `@Blocking` workers with a DB-backed job table
   (status visible to the client) for extraction, OCR, thumbnailing.
 - Security: **OIDC** (`quarkus-oidc`), Keycloak as default IdP (Dev Services in dev).

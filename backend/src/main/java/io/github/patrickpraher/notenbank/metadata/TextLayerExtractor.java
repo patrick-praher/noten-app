@@ -62,6 +62,15 @@ public class TextLayerExtractor implements MetadataExtractor {
         return out;
     }
 
+    /** The heuristics on lines found elsewhere (OCR), with the given source */
+    static List<Candidate> analyse(List<Line> lines, float width, float height, SuggestionSource source, double factor) {
+        List<Candidate> out = new ArrayList<>();
+        if (!lines.isEmpty()) {
+            analyse(lines, width, height, out);
+        }
+        return out.stream().map(c -> new Candidate(c.field(), c.value(), c.confidence() * factor, source)).toList();
+    }
+
     static void analyse(List<Line> lines, float width, float height, List<Candidate> out) {
         float median = median(lines);
         List<Line> top = lines.stream().filter(l -> l.y() < height * 0.4f).toList();

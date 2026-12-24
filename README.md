@@ -21,6 +21,8 @@ Self-hosted sheet music and guitar chord/tab reader, optimised for Android table
 - **Band mode**: one tablet leads, others follow its piece and page live (code or QR code);
   a phone turns the leader's pages. Behind a reverse proxy, WebSockets must be allowed
   ([docs/BAND.md](docs/BAND.md)).
+- **MusicXML** (.musicxml, .mxl from MuseScore, Sibelius, Dorico …): engraved in the browser, so it
+  reflows to the screen; transpose, zoom and play it back at 50–125 % with a following cursor.
 - **Tuner** with the tablet microphone: note, cents needle, string of the song's tuning, adjustable A4.
 - **Offline**: switch on *Offline verfügbar* for a piece or a whole setlist before the gig. Its
   sheets, chord texts and settings are kept on the device, so it plays without internet. Page

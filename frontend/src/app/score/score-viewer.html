@@ -1,0 +1,42 @@
+<header class="bar">
+  <a mat-icon-button [routerLink]="play.active() ? play.backLink() : ['/pieces', id()]"
+     [attr.aria-label]="play.active() ? toSetlist : toPiece"><mat-icon>arrow_back</mat-icon></a>
+  <div class="title">
+    <h1>{{ piece()?.title }}</h1>
+    @if (piece()?.composers?.length) { <small>{{ piece()!.composers!.join(', ') }}</small> }
+  </div>
+  <span class="spacer"></span>
+  <app-setlist-bar />
+
+  <div class="group" role="group" i18n-aria-label aria-label="Transponieren">
+    <button mat-icon-button (click)="transpose(-1)" i18n-aria-label aria-label="Einen Halbton tiefer" i18n-matTooltip matTooltip="Halbton tiefer"><mat-icon>remove</mat-icon></button>
+    <button class="key" mat-button (click)="resetTranspose()" [disabled]="!view().transpose" i18n-matTooltip matTooltip="Wie notiert">
+      @if (soundingKey()) { {{ soundingKey() }} } @else { <ng-container i18n>Tonart</ng-container> }
+      @if (view().transpose) { <em>{{ signed(view().transpose) }}</em> }
+    </button>
+    <button mat-icon-button (click)="transpose(1)" i18n-aria-label aria-label="Einen Halbton höher" i18n-matTooltip matTooltip="Halbton höher"><mat-icon>add</mat-icon></button>
+  </div>
+
+  <div class="group" role="group" i18n-aria-label aria-label="Größe">
+    <button mat-icon-button (click)="zoomBy(-1)" i18n-aria-label aria-label="Kleiner"><mat-icon>zoom_out</mat-icon></button>
+    <span class="zoom">{{ zoomLabel() }}</span>
+    <button mat-icon-button (click)="zoomBy(1)" i18n-aria-label aria-label="Größer"><mat-icon>zoom_in</mat-icon></button>
+  </div>
+
+  <div class="group" role="group" i18n-aria-label aria-label="Wiedergabe">
+    <button mat-icon-button (click)="togglePlay()" [disabled]="loading() || !!error()"
+            [attr.aria-label]="playing() ? stopLabel : playLabel" [matTooltip]="playing() ? stopLabel : playLabel">
+      <mat-icon>{{ playing() ? 'stop' : 'play_arrow' }}</mat-icon>
+    </button>
+    @for (s of speeds; track s) {
+      <button mat-button class="speed" [class.on]="speed() === s" (click)="setSpeed(s)" [attr.aria-pressed]="speed() === s">{{ s * 100 }} %</button>
+    }
+  </div>
+  <app-add-to-setlist [pieceIds]="[id()]" [iconOnly]="true" />
+</header>
+
+@if (loading()) { <mat-progress-bar mode="indeterminate" /> }
+@if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+<div class="scroller">
+  <div #score class="score"></div>
+</div>

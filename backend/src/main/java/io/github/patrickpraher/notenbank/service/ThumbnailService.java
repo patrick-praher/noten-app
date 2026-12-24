@@ -71,6 +71,41 @@ public class ThumbnailService {
         return png(dst);
     }
 
+    /**
+     * A MusicXML score has no picture until the browser engraves it (#33): the thumbnail is a
+     * page with the title and empty staves.
+     */
+    public byte[] score(String title) throws IOException {
+        int height = Math.round(WIDTH * 1.414f);
+        BufferedImage img = new BufferedImage(WIDTH, height, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = img.createGraphics();
+        try {
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            g.setColor(java.awt.Color.WHITE);
+            g.fillRect(0, 0, WIDTH, height);
+            g.setColor(new java.awt.Color(0x33, 0x33, 0x33));
+            String text = title == null || title.isBlank() ? "MusicXML" : title.strip();
+            java.awt.Font font = new java.awt.Font(java.awt.Font.SERIF, java.awt.Font.BOLD, 22);
+            g.setFont(font);
+            while (g.getFontMetrics().stringWidth(text) > WIDTH - 40 && text.length() > 4) {
+                text = text.substring(0, text.length() - 2).strip() + "…";
+                if (text.endsWith("……")) text = text.substring(0, text.length() - 1);
+            }
+            g.drawString(text, (WIDTH - g.getFontMetrics().stringWidth(text)) / 2, 60);
+            g.setColor(new java.awt.Color(0x55, 0x55, 0x55));
+            for (int staff = 0; staff < 7; staff++) {
+                int top = 100 + staff * 45;
+                for (int line = 0; line < 5; line++) {
+                    g.drawLine(20, top + line * 6, WIDTH - 20, top + line * 6);
+                }
+            }
+        } finally {
+            g.dispose();
+        }
+        return png(img);
+    }
+
     private static byte[] png(BufferedImage img) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         ImageIO.write(img, "png", out);

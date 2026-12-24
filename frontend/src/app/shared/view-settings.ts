@@ -39,10 +39,13 @@ export interface PieceView {
   displayMode: DisplayMode | null;
   /** chord sheet text size in rem, null = the default */
   fontSize: number | null;
+  /** auto-scroll: seconds from top to bottom, null = estimated */
+  scrollDuration: number | null;
 }
 
 export const DEFAULT_PIECE_VIEW: PieceView = {
   transpose: 0, capo: null, accidentals: 'auto', strum: null, lastPage: 0, displayMode: null, fontSize: null,
+  scrollDuration: null,
 };
 
 // ---- conversion (the API leaves out what is default) ---------------------------------------
@@ -78,6 +81,7 @@ export function pieceViewFromApi(s: PieceSettings): PieceView {
     lastPage: s.lastPage ?? 0,
     displayMode: (s.displayMode as DisplayMode | undefined) ?? null,
     fontSize: s.fontSize ?? null,
+    scrollDuration: s.scrollDuration ?? null,
   };
 }
 
@@ -90,6 +94,7 @@ export function pieceViewToApi(v: PieceView): PieceSettings {
     lastPage: v.lastPage || undefined,
     displayMode: (v.displayMode as ApiDisplayMode | null) ?? undefined,
     fontSize: v.fontSize ?? undefined,
+    scrollDuration: v.scrollDuration ?? undefined,
   };
 }
 

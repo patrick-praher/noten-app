@@ -84,6 +84,8 @@
     @if (changed()) {
       <button mat-icon-button (click)="reset()" i18n-aria-label aria-label="Original wiederherstellen" i18n-matTooltip matTooltip="Original"><mat-icon>restart_alt</mat-icon></button>
     }
+    <button mat-icon-button (click)="startAutoScroll()" [class.on]="autoScroll.state() !== 'off'"
+            i18n-aria-label aria-label="Automatisch scrollen" i18n-matTooltip matTooltip="Automatisch scrollen"><mat-icon>keyboard_double_arrow_down</mat-icon></button>
     <button mat-icon-button (click)="metronomeOpen.set(!metronomeOpen())" [class.on]="metronome.running()" [attr.aria-pressed]="metronomeOpen()"
             i18n-aria-label aria-label="Metronom" i18n-matTooltip matTooltip="Metronom"><mat-icon>av_timer</mat-icon></button>
     <app-add-to-setlist [pieceIds]="[id()]" [iconOnly]="true" />
@@ -103,7 +105,8 @@
                      [strum]="strum()" [songStrum]="songStrum()" [beats]="beats()" [tempo]="tempo()"
                      (strumChange)="setStrum($event)" />
   }
-  <div #scroller class="scroller" [class.two]="view().columns === 2" [style.font-size.rem]="view().fontSize">
+  <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -- tapping is a shortcut, the pause button and the pedal do the same -->
+  <div #scroller class="scroller" [class.two]="view().columns === 2" [style.font-size.rem]="view().fontSize" (click)="onSongTap($event)">
     <app-song-view [song]="p.song" [beats]="beats()" />
   </div>
   <div class="turn">
@@ -111,6 +114,9 @@
     <button mat-icon-button (click)="scroll(1)" i18n-aria-label aria-label="Weiter">
 <mat-icon>keyboard_arrow_down</mat-icon></button>
   </div>
+  @if (autoScroll.state() !== 'off') {
+    <app-auto-scroll-bar (durationChange)="saveScrollDuration($event)" />
+  }
   @if (metronomeOpen()) {
     <app-metronome-panel [piece]="piece()" (pieceChange)="piece.set($event)" (closed)="metronomeOpen.set(false)" />
   } @else if (metronome.running()) {

@@ -5,6 +5,12 @@
     <a mat-button routerLink="/setlists" routerLinkActive="active">Setlists</a>
   </nav>
   <span class="spacer"></span>
+  @if (!offline.online()) {
+    <span class="offline" role="status" [attr.title]="offlineHint()">
+      <mat-icon>cloud_off</mat-icon> <ng-container i18n>Offline</ng-container>
+      @if (offline.pending()) { <small>· {{ offline.pending() }}</small> }
+    </span>
+  }
   @if (auth.user()?.authEnabled) {
     <button mat-button [matMenuTriggerFor]="menu" class="user">
       <mat-icon>account_circle</mat-icon> {{ auth.user()?.name }}

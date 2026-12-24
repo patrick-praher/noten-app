@@ -18,6 +18,7 @@ import {
 import {
   applyToDraft, autoAppliedSummary, FIELD_LABELS, markAccepted, openSuggestions, percent, SOURCE_LABELS, WEAK,
 } from './suggestions';
+import { OfflineToggle } from '../shared/offline-toggle';
 import { ChipsField } from '../shared/chips-field';
 import { INSTRUMENT_LABELS, TYPE_LABELS } from '../shared/labels';
 import { fileUrl, thumbnailUrl } from '../shared/urls';
@@ -29,7 +30,7 @@ const KEYS = ['C', 'C#', 'Db', 'D', 'D#', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'G#',
   selector: 'app-piece-edit',
   imports: [
     RouterLink, FormsModule, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule,
-    MatSelectModule, MatSnackBarModule, MatProgressBarModule, ChipsField,
+    MatSelectModule, MatSnackBarModule, MatProgressBarModule, ChipsField, OfflineToggle,
   ],
   templateUrl: './piece-edit.html',
   styleUrl: './piece-edit.scss',

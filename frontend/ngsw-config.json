@@ -1,26 +1,77 @@
 {
   "$schema": "./node_modules/@angular/service-worker/config/schema.json",
   "index": "/index.html",
-  "navigationUrls": ["/**", "!/**/*.*", "!/**/*__*", "!/**/*__*/**", "!/api/**", "!/q/**"],
+  "navigationUrls": [
+    "/**",
+    "!/**/*.*",
+    "!/**/*__*",
+    "!/**/*__*/**",
+    "!/api/**",
+    "!/q/**"
+  ],
   "assetGroups": [
     {
       "name": "app",
       "installMode": "prefetch",
       "resources": {
-        "files": ["/favicon.ico", "/index.html", "/manifest.webmanifest", "/*.css", "/*.js", "/icons/**"]
+        "files": [
+          "/favicon.ico",
+          "/index.html",
+          "/manifest.webmanifest",
+          "/*.css",
+          "/*.js",
+          "/icons/**"
+        ]
+      }
+    },
+    {
+      "name": "pdfjs-core",
+      "installMode": "prefetch",
+      "updateMode": "prefetch",
+      "resources": {
+        "files": [
+          "/pdfjs/pdf.worker.min.mjs",
+          "/pdfjs/standard_fonts/**",
+          "/pdfjs/wasm/**",
+          "/pdfjs/iccs/**"
+        ]
       }
     },
     {
       "name": "pdfjs",
       "installMode": "lazy",
       "updateMode": "prefetch",
-      "resources": { "files": ["/pdfjs/**", "/media/**", "/*.(svg|cur|jpg|jpeg|png|webp|gif|otf|ttf|woff|woff2)"] }
+      "resources": {
+        "files": [
+          "/pdfjs/cmaps/**",
+          "/media/**",
+          "/*.(svg|cur|jpg|jpeg|png|webp|gif|otf|ttf|woff|woff2)"
+        ]
+      }
     },
     {
       "name": "fonts",
       "installMode": "lazy",
       "updateMode": "lazy",
-      "resources": { "urls": ["https://fonts.googleapis.com/**", "https://fonts.gstatic.com/**"] }
+      "resources": {
+        "urls": [
+          "https://fonts.googleapis.com/**",
+          "https://fonts.gstatic.com/**"
+        ]
+      }
+    }
+  ],
+  "dataGroups": [
+    {
+      "name": "thumbnails",
+      "urls": [
+        "/api/v1/pieces/*/files/*/thumbnail"
+      ],
+      "cacheConfig": {
+        "strategy": "performance",
+        "maxSize": 1000,
+        "maxAge": "30d"
+      }
     }
   ]
 }

@@ -70,6 +70,16 @@ test.describe('touch targets', () => {
     expect(await smallTargets(page)).toEqual([]);
   });
 
+  test('offline toggle on a piece', async ({ page }) => {
+    await page.goto('/pieces/00000000-0000-4000-8000-000000000001');
+    const toggle = page.getByRole('switch', { name: 'Offline verfügbar' });
+    await expect(toggle).toBeVisible();
+    expect(await smallTargets(page)).toEqual([]);
+    await toggle.click();
+    await expect(page.getByText('geht jetzt auch ohne Internet')).toBeVisible();
+    await expect(toggle).toBeChecked();
+  });
+
   test('metronome panel and indicator', async ({ page }) => {
     await page.goto(PAGES['sheet']);
     await ready['sheet'](page);

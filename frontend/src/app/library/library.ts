@@ -18,6 +18,7 @@ import {
   ListPiecesRequestParams, PieceSort, PieceSummary, PieceType, PiecesService,
 } from '../api';
 import { NameDialog, NameDialogData } from '../shared/name-dialog';
+import { OfflineStore, unreachable } from '../shared/offline';
 import { normalizeFilter, sameFilter } from './collections';
 import { thumbnailUrl } from '../shared/urls';
 import { INSTRUMENT_LABELS, SORT_LABELS, TYPE_LABELS } from '../shared/labels';
@@ -62,6 +63,17 @@ export class Library {
   private readonly snack = inject(MatSnackBar);
   private readonly collectionsApi = inject(CollectionsService);
   private readonly dialog = inject(MatDialog);
+  readonly offline = inject(OfflineStore);
+  /** the pieces kept on this device (#28); switched on by itself when the server cannot be reached */
+  readonly offlineOnly = signal(false);
+  readonly unreachable = signal(false);
+  readonly shown = computed(() => {
+    if (!this.offlineOnly()) return this.items();
+    const q = this.query().trim().toLowerCase();
+    return this.offline.pieces().filter((p) => !q
+      || [p.title, ...(p.artists ?? []), ...(p.composers ?? [])].some((t) => t.toLowerCase().includes(q)));
+  });
+  readonly shownTotal = computed(() => (this.offlineOnly() ? this.shown().length : this.total()));
   readonly favouriteLabel = (p: PieceSummary) => p.favourite ? $localize`${p.title}:title: aus den Favoriten entfernen` : $localize`${p.title}:title: zu den Favoriten`;
   readonly collectionMenuLabel = (name: string) => $localize`Sammlung ${name}:name: bearbeiten`;
 
@@ -105,7 +117,8 @@ export class Library {
   /** the saved search that is shown now */
   readonly activeCollection = computed(() => this.collections().find((c) => sameFilter(c.filter, this.currentFilter())));
   readonly recent = signal<PieceSummary[]>([]);
-  readonly showRecent = computed(() => !this.searching() && !this.sort() && !this.selecting() && this.recent().length > 0);
+  readonly showRecent = computed(() => !this.searching() && !this.sort() && !this.selecting() && !this.offlineOnly()
+    && this.recent().length > 0);
 
   private page = 0;
   private request?: Subscription;
@@ -283,7 +296,7 @@ export class Library {
   }
 
   selectAll(): void {
-    this.selected.set(new Set(this.items().map((p) => p.id)));
+    this.selected.set(new Set(this.shown().map((p) => p.id)));
   }
 
   /** In selection mode the card is no link: Enter and Space select it */
@@ -372,19 +385,33 @@ export class Library {
     this.request = this.piecesApi.listPieces({ ...params, page: this.page }).subscribe({
       next: (res) => {
         this.items.update((items) => (reset ? res.items : [...items, ...res.items]));
+        if (this.unreachable()) {
+          this.unreachable.set(false);
+          this.offlineOnly.set(false);
+        }
         this.total.set(res.totalItems);
         this.page++;
         this.loading.set(false);
       },
       error: (e: HttpErrorResponse) => {
         this.loading.set(false);
+        if (unreachable(e)) {
+          // no connection: show what is kept on this device
+          this.unreachable.set(true);
+          this.offlineOnly.set(true);
+          return;
+        }
         this.error(e);
       },
     });
   }
 
+  toggleOfflineOnly(): void {
+    this.offlineOnly.update((v) => !v);
+  }
+
   private loadFacets(): void {
-    this.facetsApi.getFacets().subscribe((f) => this.facets.set(f));
+    this.facetsApi.getFacets().subscribe({ next: (f) => this.facets.set(f), error: () => undefined });
   }
 
   // ---- upload --------------------------------------------------------------

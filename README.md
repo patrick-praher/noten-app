@@ -13,6 +13,9 @@ Self-hosted sheet music and guitar chord/tab reader, optimised for Android table
   used for faceted search; favourites, recently played and saved searches.
 - **Installable app** (PWA): add it to the Android home screen from Chrome's menu, it opens
   in full screen and starts without network; German and English.
+- **Offline**: switch on *Offline verfügbar* for a piece or a whole setlist before the gig. Its
+  sheets, chord texts and settings are kept on the device, so it plays without internet. Page
+  positions, favourites and plays are sent once the network is back.
 
 ## Tech stack
 

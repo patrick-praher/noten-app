@@ -3,6 +3,7 @@ import { SheetFile } from '../api';
 import { fitScale } from './navigation';
 import type { Crop } from '../shared/view-settings';
 import { croppedSize, isCropped } from './page-display';
+import { loadBytes, offlineObjectUrl } from '../shared/offline';
 
 /** Largest canvas we render (bytes); keeps memory in check on tablets with high pixel density. */
 const MAX_CANVAS_PIXELS = 4096 * 4096;
@@ -60,18 +61,16 @@ export class PageSource {
 
 /** Starts loading a PDF with pdf.js (loaded lazily, so it only ends up in the chunks that need it). */
 export async function openPdf(url: string): Promise<PDFDocumentLoadingTask> {
-  const pdfjs = await import('pdfjs-dist');
+  const [pdfjs, data] = await Promise.all([import('pdfjs-dist'), loadBytes(url)]);
   pdfjs.GlobalWorkerOptions.workerSrc = '/pdfjs/pdf.worker.min.mjs';
   return pdfjs.getDocument({
-    url,
+    // fetched here, so a file kept for offline use (#28) can stand in when there is no network
+    data,
     cMapUrl: '/pdfjs/cmaps/',
     cMapPacked: true,
     standardFontDataUrl: '/pdfjs/standard_fonts/',
     wasmUrl: '/pdfjs/wasm/',
     iccUrl: '/pdfjs/iccs/',
-    // the backend serves whole files (ETag-cached); no range requests yet
-    disableRange: true,
-    disableStream: true,
   });
 }
 
@@ -151,8 +150,11 @@ function loadImage(url: string): Promise<HTMLImageElement> {
     const img = new Image();
     img.decoding = 'async';
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error($localize`Bild konnte nicht geladen werden: ${url}:url:`)
-);
+    img.onerror = () => void offlineObjectUrl(url).then((kept) => {
+      // without network: the copy kept for offline use (#28)
+      if (kept && img.src !== kept) img.src = kept;
+      else reject(new Error($localize`Bild konnte nicht geladen werden: ${url}:url:`));
+    });
     img.src = url;
   });
 }

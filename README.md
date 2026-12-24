@@ -10,6 +10,7 @@ Self-hosted sheet music and guitar chord/tab reader, optimised for Android table
 - **Guitar chord sheets/tabs** (ChordPro): transpose, capo, simple chords for beginners, key detection, chord diagrams for standard, Drop D, DADGAD, Open G, half step down and ukulele (also left-handed),
   auto-scroll.
 - **Metadata** (artist, composer, year, genre, key, …), extracted automatically where possible,
+  or looked up in MusicBrainz on request (you pick the recording, its data becomes suggestions);
   used for faceted search; favourites, recently played and saved searches.
 - **Installable app** (PWA): add it to the Android home screen from Chrome's menu, it opens
   in full screen and starts without network; German and English.

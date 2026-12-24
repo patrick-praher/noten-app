@@ -69,6 +69,12 @@ docker compose -f compose.yaml -f compose.build.yaml up -d --build
 They are not published through nginx; check them on the host, e.g.
 `docker compose exec backend curl -fsS localhost:8080/q/health/ready` or from Arcane's container view.
 
+## MusicBrainz
+
+"Search MusicBrainz" in the piece editor asks musicbrainz.org (title and artist only, at most one
+request per second, answers cached for a day). The backend needs outgoing HTTPS for it. To never
+contact MusicBrainz, set `NOTENBANK_MUSICBRAINZ_ENABLED=false` in the backend's environment.
+
 ## Backup and restore
 
 Everything lives in `DATA_DIR` (default `./data` next to `compose.yaml`):

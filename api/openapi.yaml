@@ -323,6 +323,61 @@ paths:
               schema: { $ref: '#/components/schemas/Job' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /pieces/{pieceId}/musicbrainz:
+    parameters:
+      - $ref: '#/components/parameters/PieceId'
+    get:
+      tags: [Metadata]
+      operationId: searchMusicBrainz
+      summary: Recordings in MusicBrainz that may be this piece, best first
+      description: |
+        Asks musicbrainz.org (at most one request per second, results cached for a day). Title
+        and artist default to the piece's title and its first artist, or else its first composer.
+      parameters:
+        - name: title
+          in: query
+          schema: { type: string, maxLength: 300 }
+        - name: artist
+          in: query
+          schema: { type: string, maxLength: 200 }
+      responses:
+        '200':
+          description: Matches (empty when nothing was found)
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/MusicBrainzMatch' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/Upstream' }
+
+  /pieces/{pieceId}/musicbrainz/{recordingId}:
+    parameters:
+      - $ref: '#/components/parameters/PieceId'
+      - name: recordingId
+        in: path
+        required: true
+        description: MBID of the recording the user picked
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Metadata]
+      operationId: useMusicBrainzMatch
+      summary: Take suggestions from a MusicBrainz recording
+      description: |
+        Links the piece to the recording and turns its title, artists, first release year,
+        genres and tags (and composers and lyricists of its work) into pending suggestions,
+        which the user accepts or rejects as usual. Earlier rejected suggestions stay rejected.
+      responses:
+        '200':
+          description: All suggestions of the piece
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/MetadataSuggestion' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/Upstream' }
+
   /pieces/{pieceId}/media:
     parameters:
       - $ref: '#/components/parameters/PieceId'
@@ -1078,6 +1133,11 @@ components:
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
+    Upstream:
+      description: An outside service (MusicBrainz) did not answer or is switched off
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
 
   schemas:
     PieceType:
@@ -1149,6 +1209,7 @@ components:
             updatedAt: { type: string, format: date-time }
             lastPlayedAt: { type: string, format: date-time }
             favourite: { type: boolean }
+            musicBrainzId: { type: string, format: uuid, readOnly: true, description: The MusicBrainz recording the metadata was taken from (#24) }
 
     PieceSummary:
       type: object
@@ -1488,6 +1549,7 @@ components:
             id: { type: string, format: uuid }
             favourite: { type: boolean }
             lastPlayedAt: { type: string, format: date-time }
+            musicBrainzId: { type: string, format: uuid }
             files:
               type: array
               items: { $ref: '#/components/schemas/ExportedFile' }
@@ -1702,7 +1764,20 @@ components:
     SuggestionSource:
       type: string
       description: Where a suggestion was found
-      enum: [PDF_INFO, FILENAME, TEXT_LAYER, CHORDPRO, CHORD_ANALYSIS]
+      enum: [PDF_INFO, FILENAME, TEXT_LAYER, CHORDPRO, CHORD_ANALYSIS, MUSICBRAINZ]
+
+    MusicBrainzMatch:
+      type: object
+      required: [recordingId, title, artists, score]
+      properties:
+        recordingId: { type: string, format: uuid }
+        title: { type: string }
+        artists: { type: array, items: { type: string } }
+        year: { type: integer, format: int32, description: Year of the first release }
+        release: { type: string, description: 'Title of a release with this recording (album, single)' }
+        lengthSeconds: { type: integer, format: int32 }
+        disambiguation: { type: string }
+        score: { type: integer, format: int32, minimum: 0, maximum: 100, description: How well MusicBrainz thinks it matches }
 
     MetadataSuggestion:
       type: object

@@ -18,7 +18,9 @@ import {
 import {
   applyToDraft, autoAppliedSummary, FIELD_LABELS, markAccepted, openSuggestions, percent, SOURCE_LABELS, WEAK,
 } from './suggestions';
+import { MatDialog } from '@angular/material/dialog';
 import { MediaEditor } from '../shared/media-editor';
+import { MusicBrainzDialog, MusicBrainzDialogData } from './musicbrainz-dialog';
 import { OfflineToggle } from '../shared/offline-toggle';
 import { ChipsField } from '../shared/chips-field';
 import { INSTRUMENT_LABELS, TYPE_LABELS } from '../shared/labels';
@@ -45,6 +47,7 @@ export class PieceEdit {
   private readonly jobsApi = inject(JobsService);
   private readonly router = inject(Router);
   private readonly snack = inject(MatSnackBar);
+  private readonly dialog = inject(MatDialog);
 
   /** Route parameter */
   readonly id = input.required<string>();
@@ -172,6 +175,27 @@ export class PieceEdit {
     });
   }
 
+  /** Looks the piece up in MusicBrainz (#24); the picked recording's data becomes suggestions. */
+  async lookUpMusicBrainz(): Promise<void> {
+    const p = this.piece();
+    if (!p) return;
+    const before = this.openSuggestions().length;
+    const people = this.draft.artists?.length ? this.draft.artists : this.draft.composers;
+    const data: MusicBrainzDialogData = { pieceId: p.id, title: this.draft.title ?? '', artist: people?.[0] };
+    const result = await firstValueFrom(this.dialog.open<MusicBrainzDialog, MusicBrainzDialogData, MetadataSuggestion[]>(
+      MusicBrainzDialog, { data, width: '640px', maxWidth: '95vw' }).afterClosed());
+    if (!result) return;
+    this.suggestionList.set(result);
+    // linked to the recording; the version is unchanged, so the open form can still be saved
+    this.api.getPiece({ pieceId: p.id }).subscribe((fresh) => this.piece.update((cur) => (cur ? { ...cur, musicBrainzId: fresh.musicBrainzId } : cur)));
+    const added = this.openSuggestions().length - before;
+    this.snack.open(added > 0 ? $localize`${added}:count: neue Vorschläge` : $localize`Keine neuen Vorschläge`, undefined, { duration: 3000 });
+  }
+
+  musicBrainzUrl(id: string): string {
+    return `https://musicbrainz.org/recording/${id}`;
+  }
+
   /** Runs extraction again, e.g. for pieces imported before it existed, and waits for it. */
   async reanalyse(form: NgForm): Promise<void> {
     const p = this.piece();
@@ -202,7 +226,7 @@ export class PieceEdit {
 
   private setPiece(p: Piece): void {
     this.piece.set(p);
-    const { id, version, files, createdAt, updatedAt, lastPlayedAt, ...input } = p;
+    const { id, version, files, createdAt, updatedAt, lastPlayedAt, favourite, musicBrainzId, ...input } = p;
     this.draft = structuredClone(input);
   }
 

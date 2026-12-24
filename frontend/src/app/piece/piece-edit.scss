@@ -16,6 +16,7 @@
 .split { align-self: flex-start; margin-top: -4px; }
 
 .analyse { align-self: flex-start; }
+.mb-link { font-size: 0.875rem; min-height: 48px; display: inline-flex; align-items: center; }
 .suggestions { margin: 0 0 16px; padding: 8px 12px; border-radius: 12px; background: var(--mat-sys-secondary-container);
   color: var(--mat-sys-on-secondary-container);
   h2 { margin: 4px 0; font: var(--mat-sys-title-small); }

@@ -12,13 +12,14 @@ import { firstValueFrom } from 'rxjs';
 import { Piece, PiecesService } from '../api';
 import { fileUrl } from '../shared/urls';
 import {
-  Action, actionForKey, alignToView, bindKey, DEFAULT_KEYS, DisplayMode, keyLabel, Layout, neighbourViews,
-  resolveLayout, swipeAction, tapZone, turn, visiblePages,
+  Action, actionForKey, alignToView, bindKey, DEFAULT_KEYS, DisplayMode, halfPageApplies, keyLabel, Layout,
+  neighbourViews, resolveLayout, swipeAction, tapZone, turn, turnHalf, visiblePages,
 } from './navigation';
+import { clampCrop, commonMargins, halfView, isCropped, marginsOf, MAX_CROP, NO_CROP } from './page-display';
 import { PageSource } from './page-source';
 import { RenderCache } from './render-cache';
 import { ViewerSettings } from './viewer-settings';
-import { DEFAULT_PIECE_VIEW, PieceView, PieceViewStore, Preferences, samePieceView } from '../shared/view-settings';
+import { Crop, DEFAULT_PIECE_VIEW, PieceView, PieceViewStore, Preferences, samePieceView } from '../shared/view-settings';
 import { AddToSetlist } from '../setlists/add-to-setlist';
 import { SetlistBar } from '../setlists/setlist-bar';
 import { SetlistPlay } from '../setlists/setlist-play';
@@ -58,7 +59,7 @@ export class SheetViewer {
   readonly prefs = inject(Preferences);
   private readonly store = inject(PieceViewStore);
   /** this user's settings for the open piece (server, #16) */
-  private readonly pieceView = signal<PieceView>(DEFAULT_PIECE_VIEW);
+  readonly pieceView = signal<PieceView>(DEFAULT_PIECE_VIEW);
   private pieceViewId?: string;
   /** display mode of this piece, else the default */
   readonly mode = computed(() => this.pieceView().displayMode ?? this.prefs.value().displayMode);
@@ -78,6 +79,17 @@ export class SheetViewer {
   readonly piece = signal<Piece | undefined>(undefined);
   readonly pageCount = signal(0);
   readonly first = signal(0);
+  /** half-page view: the top of the next page over the bottom of this one (#20) */
+  readonly half = signal(false);
+  readonly halfPage = computed(() => this.pieceView().halfPage && halfPageApplies(this.layout()));
+  readonly onePageView = computed(() => halfPageApplies(this.layout()));
+  readonly crop = computed(() => this.pieceView().crop ?? NO_CROP);
+  readonly detecting = signal(false);
+  readonly maxCrop = MAX_CROP * 100;
+  readonly cropSides: { side: keyof Crop; label: string }[] = [
+    { side: 'top', label: $localize`Oben` }, { side: 'bottom', label: $localize`Unten` },
+    { side: 'left', label: $localize`Links` }, { side: 'right', label: $localize`Rechts` },
+  ];
   readonly layout = signal<Layout>({ pagesPerView: 1, fitWidth: false });
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
@@ -96,7 +108,7 @@ export class SheetViewer {
   readonly pageLabel = computed(() => {
     const v = this.visible();
     if (!v.length) return '';
-    const range = v.length > 1 ? `${v[0] + 1}–${v[v.length - 1] + 1}` : `${v[0] + 1}`;
+    const range = v.length > 1 ? `${v[0] + 1}–${v[v.length - 1] + 1}` : this.half() ? `${v[0] + 1}–${v[0] + 2}` : `${v[0] + 1}`;
     return `${range} / ${this.pageCount()}`;
   });
   readonly keyLabel = keyLabel;
@@ -105,7 +117,9 @@ export class SheetViewer {
 
   readonly actions: Action[] = ['next', 'prev'];
   /** last view of the piece: the next pedal press continues in the setlist */
-  readonly atLastView = computed(() => this.pageCount() > 0 && turn(this.first(), this.pageCount(), this.layout(), 'next') === null);
+  readonly atLastView = computed(() => this.pageCount() > 0 && (this.halfPage()
+    ? turnHalf({ first: this.first(), half: this.half() }, this.pageCount(), 'next') === null
+    : turn(this.first(), this.pageCount(), this.layout(), 'next') === null));
   readonly modes: { value: DisplayMode; icon: string; label: string }[] = [
     { value: 'auto', icon: 'screen_rotation', label: $localize`Automatisch (hoch: 1 Seite, quer: 2 Seiten)` },
     { value: 'single', icon: 'description', label: $localize`Eine Seite` },
@@ -187,6 +201,7 @@ export class SheetViewer {
       this.pageCount.set(this.source.count);
       this.autoScroll.setDuration(view.scrollDuration ?? estimateDuration({ pages: this.source.count }));
       // in a setlist a piece starts at the top, or at its end when coming back from the next one
+      this.half.set(false);
       this.first.set(this.at() === 'end' ? this.source.count - 1 : this.setlist() ? 0 : Math.min(view.lastPage, this.source.count - 1));
       this.applyLayout();
     } catch (e) {
@@ -206,6 +221,7 @@ export class SheetViewer {
     if (!width || !height) return;
     const layout = resolveLayout(this.mode(), width, height);
     this.layout.set(layout);
+    if (!this.halfPage()) this.half.set(false);
     this.first.set(alignToView(this.first(), this.pageCount(), layout));
     const n = layout.pagesPerView;
     this.cache.setBox({
@@ -213,6 +229,7 @@ export class SheetViewer {
       height,
       fitWidth: layout.fitWidth,
       dpr: window.devicePixelRatio || 1,
+      crop: this.pieceView().crop,
     });
     void this.show('keep');
   }
@@ -222,9 +239,11 @@ export class SheetViewer {
     if (!cache) return;
     const token = ++this.showToken;
     const pages = this.visible();
+    const half = this.half() && pages[0] + 1 < this.pageCount();
     let canvases: HTMLCanvasElement[];
     try {
-      canvases = await Promise.all(pages.map((i) => cache.get(i)));
+      canvases = await Promise.all((half ? [pages[0], pages[0] + 1] : pages).map((i) => cache.get(i)));
+      if (half) canvases = [halfView(canvases[0], canvases[1])];
     } catch (e) {
       if (token === this.showToken && !isStale(e)) {
         console.error(e);
@@ -259,17 +278,33 @@ export class SheetViewer {
         return;
       }
     }
+    if (this.halfPage()) {
+      const pos = turnHalf({ first: this.first(), half: this.half() }, this.pageCount(), action);
+      if (pos === null) {
+        this.atEdge(action);
+        return;
+      }
+      this.first.set(pos.first);
+      this.half.set(pos.half);
+      void this.show();
+      return;
+    }
     const target = turn(this.first(), this.pageCount(), layout, action);
     if (target === null) {
-      if (!this.play.go(action === 'next' ? 1 : -1)) this.hint(action === 'next' ? $localize`Ende` : $localize`Anfang`);
-
+      this.atEdge(action);
       return;
     }
     this.first.set(target);
     void this.show(action === 'prev' && layout.fitWidth ? 'bottom' : 'top');
   }
 
+  /** End or start of the piece: in a setlist the next piece follows. */
+  private atEdge(action: Action): void {
+    if (!this.play.go(action === 'next' ? 1 : -1)) this.hint(action === 'next' ? $localize`Ende` : $localize`Anfang`);
+  }
+
   goTo(page: number): void {
+    this.half.set(false);
     this.first.set(alignToView(page, this.pageCount(), this.layout()));
     void this.show();
   }
@@ -413,6 +448,59 @@ export class SheetViewer {
 
   setAutoFullscreen(on: boolean): void {
     this.prefs.update({ autoFullscreen: on });
+  }
+
+  // ---- display adjustments (#20) ------------------------------------------------
+
+  setNightMode(on: boolean): void {
+    this.prefs.update({ nightMode: on });
+  }
+
+  setHalfPage(on: boolean): void {
+    this.updatePieceView({ halfPage: on });
+    if (!on && this.half()) {
+      this.half.set(false);
+      void this.show('keep');
+    }
+  }
+
+  setCropSide(side: keyof Crop, percent: number): void {
+    this.setCrop({ ...this.crop(), [side]: clampCrop(percent / 100) });
+  }
+
+  setCrop(crop: Crop | null): void {
+    this.updatePieceView({ crop: isCropped(crop) ? crop : null });
+    this.applyLayout();
+  }
+
+  cropPercent(side: keyof Crop): number {
+    return Math.round(this.crop()[side] * 100);
+  }
+
+  /** Finds the white margins on up to six pages spread over the piece; the smallest win. */
+  async detectMargins(): Promise<void> {
+    const source = this.source;
+    if (!source || this.detecting()) return;
+    this.detecting.set(true);
+    try {
+      const n = source.count;
+      const sample = [...new Set(Array.from({ length: Math.min(6, n) }, (_, i) => Math.round((i * (n - 1)) / Math.max(1, Math.min(6, n) - 1))))];
+      const margins: Crop[] = [];
+      for (const i of sample) {
+        const canvas = await source.render(i, { width: 360, height: 510, fitWidth: false, dpr: 1 });
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        if (!ctx) continue;
+        margins.push(marginsOf(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height));
+      }
+      const crop = commonMargins(margins);
+      this.setCrop(crop);
+      if (!isCropped(crop)) this.hint($localize`Keine weißen Ränder gefunden`);
+    } catch (e) {
+      console.error(e);
+      this.hint($localize`Ränder konnten nicht erkannt werden`);
+    } finally {
+      this.detecting.set(false);
+    }
   }
 
   private updatePieceView(patch: Partial<PieceView>): void {

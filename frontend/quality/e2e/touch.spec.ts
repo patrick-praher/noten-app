@@ -54,7 +54,7 @@ test.describe('touch targets', () => {
     await ready['sheet'](page);
     await page.locator('.stage').tap({ position: { x: 400, y: 300 } }); // the middle shows the bar
     await page.getByRole('button', { name: 'Pedal & Einstellungen' }).click();
-    await expect(page.getByRole('heading', { name: 'Pedal & Bedienung' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Einstellungen' })).toBeVisible();
     expect(await smallTargets(page)).toEqual([]);
   });
 

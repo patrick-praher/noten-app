@@ -25,14 +25,16 @@ class SettingsTest {
                 .body("transpose", nullValue()).body("updatedAt", nullValue());
 
         given().contentType(ContentType.JSON).body(Map.of("transpose", -2, "capo", 3, "accidentals", "flat",
-                        "strum", "", "lastPage", 4, "displayMode", "double", "fontSize", 1.5, "scrollDuration", 210))
+                        "strum", "", "lastPage", 4, "displayMode", "double", "fontSize", 1.5, "scrollDuration", 210, "halfPage", true,
+                        "crop", Map.of("top", 0.05, "right", 0.1, "bottom", 0, "left", 0.1)))
                 .put("/api/v1/pieces/" + id + "/settings").then().statusCode(200)
                 .body("updatedAt", notNullValue());
         given().get("/api/v1/pieces/" + id + "/settings").then()
                 .body("transpose", is(-2)).body("capo", is(3)).body("accidentals", is("flat"))
                 .body("strum", is("")).body("lastPage", is(4)).body("displayMode", is("double"))
                 .body("fontSize", is(1.5f))
-                .body("scrollDuration", is(210));
+                .body("scrollDuration", is(210)).body("halfPage", is(true))
+                .body("crop.top", is(0.05f)).body("crop.right", is(0.1f)).body("crop.bottom", is(0f));
 
         // PUT replaces: what is missing goes back to the default
         given().contentType(ContentType.JSON).body(Map.of("lastPage", 7))
@@ -51,6 +53,8 @@ class SettingsTest {
                 .put("/api/v1/pieces/" + id + "/settings").then().statusCode(400);
         given().contentType(ContentType.JSON).body(Map.of("displayMode", "sideways"))
                 .put("/api/v1/pieces/" + id + "/settings").then().statusCode(400);
+        given().contentType(ContentType.JSON).body(Map.of("crop", Map.of("top", 0.5, "right", 0, "bottom", 0, "left", 0)))
+                .put("/api/v1/pieces/" + id + "/settings").then().statusCode(400);
         given().contentType(ContentType.JSON).body(Map.of())
                 .put("/api/v1/pieces/" + UUID.randomUUID() + "/settings").then().statusCode(404);
     }
@@ -58,11 +62,11 @@ class SettingsTest {
     @Test
     void preferences() {
         given().contentType(ContentType.JSON).body(Map.of("displayMode", "width", "autoFullscreen", false,
-                        "chordFontSize", 1.35, "chordColumns", 2, "diagrams", "piano", "largeDiagrams", true))
+                        "chordFontSize", 1.35, "chordColumns", 2, "diagrams", "piano", "largeDiagrams", true, "nightMode", true))
                 .put("/api/v1/me/preferences").then().statusCode(200).body("updatedAt", notNullValue());
         given().get("/api/v1/me/preferences").then().statusCode(200)
                 .body("displayMode", is("width")).body("autoFullscreen", is(false)).body("chordColumns", is(2))
-                .body("diagrams", is("piano")).body("largeDiagrams", is(true));
+                .body("diagrams", is("piano")).body("largeDiagrams", is(true)).body("nightMode", is(true));
         given().contentType(ContentType.JSON).body(Map.of("chordColumns", 3))
                 .put("/api/v1/me/preferences").then().statusCode(400);
     }

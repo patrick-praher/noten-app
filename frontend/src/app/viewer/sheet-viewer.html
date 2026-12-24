@@ -1,4 +1,4 @@
-<div class="viewer">
+<div class="viewer" [class.night]="prefs.value().nightMode">
   <div #stage class="stage" [class.fit-width]="layout().fitWidth"
        (pointerdown)="onPointerDown($event)" (pointerup)="onPointerUp($event)"
        (pointercancel)="onPointerUp($event)">
@@ -88,9 +88,10 @@
   @if (settingsOpen()) {
     <section class="settings" (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()">
       <header>
-        <h2 i18n>Pedal &amp; Bedienung</h2>
+        <h2 i18n>Einstellungen</h2>
         <button mat-icon-button (click)="toggleSettings()" i18n-aria-label aria-label="Schließen"><mat-icon>close</mat-icon></button>
       </header>
+      <h3 i18n>Pedal</h3>
       <p class="hint" i18n>Bluetooth-Pedale arbeiten wie eine Tastatur. Tippe auf „Taste lernen“ und drücke dann das Pedal.</p>
 
       @for (a of actions; track a) {
@@ -120,6 +121,43 @@
           <button mat-button (click)="modeAsDefault()" i18n>Für alle Stücke verwenden</button>
         }
       </div>
+
+      <h3 i18n>Darstellung</h3>
+      <div class="row">
+        <mat-slide-toggle [checked]="prefs.value().nightMode" (change)="setNightMode($event.checked)">
+          <ng-container i18n>Nachtmodus: Noten hell auf dunkel</ng-container>
+        </mat-slide-toggle>
+      </div>
+      <div class="row">
+        <mat-slide-toggle [checked]="pieceView().halfPage" (change)="setHalfPage($event.checked)" [disabled]="!onePageView()">
+          <ng-container i18n>Halbe Seiten umblättern</ng-container>
+        </mat-slide-toggle>
+      </div>
+      <p class="hint">
+        @if (onePageView()) {
+          <ng-container i18n>Zuerst erscheint die obere Hälfte der nächsten Seite, unten bleibt das Ende dieser Seite stehen.</ng-container>
+        } @else {
+          <ng-container i18n>Nur in der Ansicht „Eine Seite“.</ng-container>
+        }
+      </p>
+
+      <h3 i18n>Ränder abschneiden</h3>
+      <div class="crop">
+        @for (c of cropSides; track c.side) {
+          <span class="crop-label">{{ c.label }}</span>
+          <mat-slider class="crop-slider" min="0" [max]="maxCrop" step="1">
+            <input matSliderThumb [value]="cropPercent(c.side)" (valueChange)="setCropSide(c.side, $event)" [attr.aria-label]="c.label" />
+          </mat-slider>
+          <span class="crop-value">{{ cropPercent(c.side) }} %</span>
+        }
+      </div>
+      <div class="row">
+        <button mat-stroked-button (click)="detectMargins()" [disabled]="detecting() || !pageCount()">
+          <mat-icon>crop</mat-icon> <ng-container i18n>Automatisch erkennen</ng-container>
+        </button>
+        <button mat-button (click)="setCrop(null)" [disabled]="!pieceView().crop" i18n>Nicht abschneiden</button>
+      </div>
+
       <p class="hint" i18n>Tippen:
  linkes Drittel zurück, rechtes Drittel weiter, Mitte zeigt die Leiste. Wischen blättert ebenfalls.</p>
     </section>

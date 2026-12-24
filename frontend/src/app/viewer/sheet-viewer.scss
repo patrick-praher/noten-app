@@ -59,3 +59,11 @@
 app-metronome-indicator.raised { bottom: 72px; }
 app-metronome-panel { bottom: 80px; }
 app-auto-scroll-bar.raised { bottom: 76px; }
+
+.settings h3 { margin: 16px 0 4px; font: var(--mat-sys-title-small); }
+.crop { display: grid; grid-template-columns: 64px 1fr 48px; align-items: center; column-gap: 8px; }
+.crop-slider { margin: 0; }
+.crop-value { text-align: right; font-variant-numeric: tabular-nums; }
+// night mode: pages inverted, colours kept roughly (hue turned back)
+.viewer.night { background: #000; }
+.viewer.night .pages ::ng-deep canvas.page { filter: invert(1) hue-rotate(180deg); box-shadow: none; }

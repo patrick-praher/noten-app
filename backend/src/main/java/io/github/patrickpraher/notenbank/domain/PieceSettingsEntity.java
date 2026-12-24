@@ -37,6 +37,22 @@ public class PieceSettingsEntity extends PanacheEntityBase {
 
     @Column(name = "scroll_duration")
     public Integer scrollDuration;
+
+    @Column(name = "half_page")
+    public Boolean halfPage;
+
+    /** all four or none */
+    @Column(name = "crop_top")
+    public Float cropTop;
+
+    @Column(name = "crop_right")
+    public Float cropRight;
+
+    @Column(name = "crop_bottom")
+    public Float cropBottom;
+
+    @Column(name = "crop_left")
+    public Float cropLeft;
     @Column(name = "updated_at", nullable = false)
     public Instant updatedAt;
 

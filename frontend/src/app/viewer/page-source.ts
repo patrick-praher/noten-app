@@ -1,6 +1,8 @@
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import { SheetFile } from '../api';
 import { fitScale } from './navigation';
+import type { Crop } from '../shared/view-settings';
+import { croppedSize, isCropped } from './page-display';
 
 /** Largest canvas we render (bytes); keeps memory in check on tablets with high pixel density. */
 const MAX_CANVAS_PIXELS = 4096 * 4096;
@@ -10,6 +12,8 @@ export interface RenderBox {
   height: number;
   fitWidth: boolean;
   dpr: number;
+  /** margins cut off (#20) */
+  crop?: Crop | null;
 }
 
 /** One page of a piece, either a PDF page or an image file. */
@@ -87,11 +91,18 @@ class PdfPage implements PageRef {
     this.page ??= this.doc.getPage(this.number);
     const page = await this.page;
     const base = page.getViewport({ scale: 1 });
-    const cssScale = fitScale(base.width, base.height, box.width, box.height, box.fitWidth);
-    const scale = limitScale(cssScale * box.dpr, base.width, base.height);
-    const viewport = page.getViewport({ scale });
+    const crop = isCropped(box.crop) ? box.crop : null;
+    const shown = croppedSize(base.width, base.height, crop);
+    const cssScale = fitScale(shown.width, shown.height, box.width, box.height, box.fitWidth);
+    const scale = limitScale(cssScale * box.dpr, shown.width, shown.height);
+    // the viewport is moved so that the cropped area starts at the canvas origin
+    const viewport = page.getViewport({
+      scale,
+      offsetX: crop ? -crop.left * base.width * scale : 0,
+      offsetY: crop ? -crop.top * base.height * scale : 0,
+    });
 
-    const canvas = createCanvas(viewport.width, viewport.height, base.width * cssScale, base.height * cssScale);
+    const canvas = createCanvas(shown.width * scale, shown.height * scale, shown.width * cssScale, shown.height * cssScale);
     await page.render({ canvas, viewport, background: 'white' }).promise;
     return canvas;
   }
@@ -105,15 +116,17 @@ class ImagePage implements PageRef {
   async render(box: RenderBox): Promise<HTMLCanvasElement> {
     this.image ??= loadImage(this.url);
     const img = await this.image;
-    const cssScale = fitScale(img.naturalWidth, img.naturalHeight, box.width, box.height, box.fitWidth);
-    const scale = limitScale(cssScale * box.dpr, img.naturalWidth, img.naturalHeight);
-    const canvas = createCanvas(img.naturalWidth * scale, img.naturalHeight * scale,
-      img.naturalWidth * cssScale, img.naturalHeight * cssScale);
+    const crop = isCropped(box.crop) ? box.crop : null;
+    const shown = croppedSize(img.naturalWidth, img.naturalHeight, crop);
+    const cssScale = fitScale(shown.width, shown.height, box.width, box.height, box.fitWidth);
+    const scale = limitScale(cssScale * box.dpr, shown.width, shown.height);
+    const canvas = createCanvas(shown.width * scale, shown.height * scale, shown.width * cssScale, shown.height * cssScale);
     const ctx = canvas.getContext('2d')!;
     ctx.fillStyle = 'white';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, (crop?.left ?? 0) * img.naturalWidth, (crop?.top ?? 0) * img.naturalHeight, shown.width, shown.height,
+      0, 0, canvas.width, canvas.height);
     return canvas;
   }
 }

@@ -3,7 +3,8 @@
        (pointerdown)="onPointerDown($event)" (pointerup)="onPointerUp($event)"
        (pointercancel)="onPointerUp($event)">
     <div #pages class="pages" [class.double]="layout().pagesPerView === 2"></div>
-    <div class="marks-layer">
+    <app-ink-layer [boxes]="inkBoxes()" [crop]="pieceView().crop" [drawing]="drawing()" />
+    <div class="marks-layer" [class.hidden]="drawing()">
       @for (m of markBoxes(); track m.index) {
         <button type="button" class="mark" [style.left.px]="m.left" [style.top.px]="m.top" (click)="follow(m.index)"
                 (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()">{{ m.label }}</button>
@@ -11,6 +12,9 @@
     </div>
   </div>
 
+  @if (drawing()) {
+    <app-ink-toolbar (done)="stopDrawing()" />
+  }
   @if (placing(); as step) {
     <div class="placing" role="status" (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()">
       <span>
@@ -69,6 +73,10 @@
       </mat-button-toggle-group>
       <app-setlist-bar />
       <app-add-to-setlist [pieceIds]="[id()]" [iconOnly]="true" />
+      <button mat-icon-button (click)="startDrawing()" [disabled]="!pageCount()"
+              i18n-aria-label aria-label="Anmerkungen zeichnen" i18n-title title="Anmerkungen zeichnen">
+        <mat-icon>draw</mat-icon>
+      </button>
       <button mat-icon-button (click)="toggleMarks()" [attr.aria-pressed]="marksOpen()"
               i18n-aria-label aria-label="Lesezeichen & Sprünge" i18n-title title="Lesezeichen & Sprünge">
         <mat-icon>bookmarks</mat-icon>

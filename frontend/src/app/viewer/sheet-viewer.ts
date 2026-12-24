@@ -40,14 +40,19 @@ const MENU_HIDE_MS = 3000;
  * Full-screen sheet music reader for tablets: tap zones, swipe and Bluetooth pedal page turns,
  * one or two pages depending on orientation, pre-rendered neighbour pages, screen wake lock.
  */
+import { AnnotationStore } from './annotation-store';
+import { PageBox } from './annotations';
+import { InkLayer } from './ink-layer';
+import { InkToolbar } from './ink-toolbar';
+
 @Component({
   selector: 'app-sheet-viewer',
   imports: [
     RouterLink, MatButtonModule, MatButtonToggleModule, MatIconModule, MatProgressSpinnerModule,
     MatSliderModule, MatSlideToggleModule, SetlistBar, AddToSetlist, MetronomePanel, MetronomeIndicator,
-    AutoScrollBar, MarksPanel,
+    AutoScrollBar, MarksPanel, InkLayer, InkToolbar,
   ],
-  providers: [Metronome, AutoScroll],
+  providers: [Metronome, AutoScroll, AnnotationStore],
   templateUrl: './sheet-viewer.html',
   styleUrl: './sheet-viewer.scss',
   host: {
@@ -104,6 +109,10 @@ export class SheetViewer {
   private readonly dialog = inject(MatDialog);
   // ---- bookmarks and jump marks (#21)
   readonly marksOpen = signal(false);
+  /** drawing on the pages (#19) */
+  readonly ink = inject(AnnotationStore);
+  readonly drawing = signal(false);
+  readonly inkBoxes = signal<PageBox[]>([]);
   /** placing a jump mark: first its spot, then its target */
   readonly placing = signal<'source' | 'target' | null>(null);
   private draft?: { page: number; x: number; y: number };
@@ -203,7 +212,10 @@ export class SheetViewer {
     try {
       if (this.pieceViewId) this.store.flush(this.pieceViewId);
       this.pieceViewId = undefined;
-      const [piece, view] = await Promise.all([firstValueFrom(this.api.getPiece({ pieceId: id })), this.store.load(id)]);
+      this.drawing.set(false);
+      const [piece, view] = await Promise.all([
+        firstValueFrom(this.api.getPiece({ pieceId: id })), this.store.load(id), this.ink.load(id),
+      ]);
       this.pieceView.set(view);
       this.pieceViewId = id;
       this.piece.set(piece);
@@ -352,6 +364,19 @@ export class SheetViewer {
     }
     const target = event.target;
     if (target instanceof Element && target.closest('input, textarea, [contenteditable]')) return;
+    if (this.drawing()) {
+      const undo = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z';
+      if (undo) {
+        event.preventDefault();
+        if (event.shiftKey) this.ink.redo();
+        else this.ink.undo();
+        return;
+      }
+      if (event.key === 'Escape' && !document.querySelector('.cdk-overlay-pane')) {
+        this.stopDrawing();
+        return;
+      }
+    }
     const action = actionForKey(event.key, this.settings.keys());
     if (!action) return;
     event.preventDefault();
@@ -495,6 +520,25 @@ export class SheetViewer {
 
   // ---- bookmarks and jump marks (#21) ---------------------------------------------
 
+  /** Drawing mode: the tools show at the bottom; pedal and keys still turn pages. */
+  startDrawing(): void {
+    if (this.half()) {
+      this.half.set(false);
+      void this.show('keep');
+    }
+    this.autoScroll.stop();
+    this.drawing.set(true);
+    this.menuVisible.set(false);
+    this.settingsOpen.set(false);
+    this.marksOpen.set(false);
+    this.metronomeOpen.set(false);
+  }
+
+  stopDrawing(): void {
+    this.drawing.set(false);
+    this.ink.flush();
+  }
+
   toggleMarks(): void {
     this.marksOpen.update((v) => !v);
     if (this.marksOpen()) {
@@ -605,6 +649,7 @@ export class SheetViewer {
 
   private placeMarks(canvases: HTMLCanvasElement[], pages: number[]): void {
     const { links, crop } = this.pieceView();
+    this.inkBoxes.set(canvases.map((c, k) => ({ page: pages[k], left: c.offsetLeft, top: c.offsetTop, width: c.offsetWidth, height: c.offsetHeight })));
     const boxes: { index: number; left: number; top: number; label: string }[] = [];
     canvases.forEach((c, k) => {
       links.forEach((l, index) => {

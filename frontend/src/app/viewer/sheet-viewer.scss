@@ -78,3 +78,7 @@ app-auto-scroll-bar.raised { bottom: 76px; }
   background: var(--mat-sys-inverse-surface); color: var(--mat-sys-inverse-on-surface);
   --mat-icon-button-icon-color: var(--mat-sys-inverse-on-surface); --mat-button-text-label-text-color: var(--mat-sys-inverse-primary); }
 .jump-back { position: absolute; left: 50%; bottom: 72px; transform: translateX(-50%); z-index: 2; min-height: 48px; }
+
+// annotations (#19): drawn in page colours, so they invert with the page at night
+.marks-layer.hidden { display: none; }
+.viewer.night app-ink-layer { filter: invert(1) hue-rotate(180deg); }

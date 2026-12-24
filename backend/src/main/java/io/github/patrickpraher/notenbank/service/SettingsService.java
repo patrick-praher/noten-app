@@ -4,6 +4,7 @@ import io.github.patrickpraher.notenbank.api.model.Bookmark;
 import io.github.patrickpraher.notenbank.api.model.Crop;
 import io.github.patrickpraher.notenbank.api.model.DisplayMode;
 import io.github.patrickpraher.notenbank.api.model.LinkPoint;
+import io.github.patrickpraher.notenbank.api.model.PageRotation;
 import io.github.patrickpraher.notenbank.api.model.PieceSettings;
 import io.github.patrickpraher.notenbank.api.model.UserPreferences;
 import io.github.patrickpraher.notenbank.domain.PieceSettingsEntity;
@@ -11,6 +12,7 @@ import io.github.patrickpraher.notenbank.domain.UserPreferencesEntity;
 import io.github.patrickpraher.notenbank.security.CurrentUser;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
+import jakarta.ws.rs.BadRequestException;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.DeserializationFeature;
@@ -18,7 +20,10 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.UUID;
 
 /** View settings per user and piece, and per-user defaults. Last write wins. */
@@ -67,6 +72,9 @@ public class SettingsService {
         e.cropLeft = crop == null ? null : crop.getLeft();
         e.bookmarks = toJson(in.getBookmarks());
         e.links = toJson(in.getLinks());
+        e.rotations = toJson(rotations(in.getRotations()));
+        e.brightness = in.getBrightness();
+        e.contrast = in.getContrast();
         e.updatedAt = Instant.now();
         e.persist();
         return toApi(e);
@@ -112,6 +120,8 @@ public class SettingsService {
                         : new Crop().top(e.cropTop).right(e.cropRight).bottom(e.cropBottom).left(e.cropLeft))
                 .bookmarks(fromJson(e.bookmarks, new TypeReference<List<Bookmark>>() { }))
                 .links(fromJson(e.links, new TypeReference<List<LinkPoint>>() { }))
+                .rotations(fromJson(e.rotations, new TypeReference<List<PageRotation>>() { }))
+                .brightness(e.brightness).contrast(e.contrast)
                 .updatedAt(e.updatedAt.atOffset(ZoneOffset.UTC));
     }
 
@@ -124,6 +134,21 @@ public class SettingsService {
                 .nightMode(e.nightMode)
                 .leftHanded(e.leftHanded)
                 .updatedAt(e.updatedAt.atOffset(ZoneOffset.UTC));
+    }
+
+    /** One entry per page (the last one wins), sorted by page. */
+    static List<PageRotation> rotations(List<PageRotation> in) {
+        if (in == null) {
+            return null;
+        }
+        Map<Integer, PageRotation> byPage = new TreeMap<>();
+        for (PageRotation r : in) {
+            if (r.getAngle() % 90 != 0) {
+                throw new BadRequestException("Pages turn by 90, 180 or 270 degrees, not " + r.getAngle());
+            }
+            byPage.put(r.getPage(), r);
+        }
+        return new ArrayList<>(byPage.values());
     }
 
     /** Empty lists are not stored: missing means none. */

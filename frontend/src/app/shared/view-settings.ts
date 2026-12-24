@@ -10,6 +10,7 @@ import { DisplayMode as ApiDisplayMode } from '../api/model/displayMode';
 import { PieceSettings, PieceSettingsAccidentalsEnum } from '../api/model/pieceSettings';
 import { Bookmark } from '../api/model/bookmark';
 import { LinkPoint } from '../api/model/linkPoint';
+import { PageRotation } from '../api/model/pageRotation';
 import { UserPreferences, UserPreferencesDiagramsEnum } from '../api/model/userPreferences';
 import type { Accidentals } from '../chords/chord';
 import type { DisplayMode } from '../viewer/navigation';
@@ -64,11 +65,17 @@ export interface PieceView {
   bookmarks: Bookmark[];
   /** jump marks (#21) */
   links: LinkPoint[];
+  /** turned pages (#75) */
+  rotations: PageRotation[];
+  /** sheet pages: 1 = as stored */
+  brightness: number;
+  contrast: number;
 }
 
 export const DEFAULT_PIECE_VIEW: PieceView = {
   transpose: 0, capo: null, accidentals: 'auto', strum: null, lastPage: 0, displayMode: null, fontSize: null,
   scrollDuration: null, halfPage: false, simplify: false, crop: null, bookmarks: [], links: [],
+  rotations: [], brightness: 1, contrast: 1,
 };
 
 // ---- conversion (the API leaves out what is default) ---------------------------------------
@@ -114,6 +121,9 @@ export function pieceViewFromApi(s: PieceSettings): PieceView {
     crop: s.crop ?? null,
     bookmarks: s.bookmarks ?? [],
     links: s.links ?? [],
+    rotations: s.rotations ?? [],
+    brightness: s.brightness ?? 1,
+    contrast: s.contrast ?? 1,
   };
 }
 
@@ -132,6 +142,9 @@ export function pieceViewToApi(v: PieceView): PieceSettings {
     crop: v.crop && (v.crop.top || v.crop.right || v.crop.bottom || v.crop.left) ? v.crop : undefined,
     bookmarks: v.bookmarks.length ? v.bookmarks : undefined,
     links: v.links.length ? v.links : undefined,
+    rotations: v.rotations.length ? v.rotations : undefined,
+    brightness: v.brightness === 1 ? undefined : v.brightness,
+    contrast: v.contrast === 1 ? undefined : v.contrast,
   };
 }
 

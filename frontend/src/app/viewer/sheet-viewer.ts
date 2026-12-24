@@ -25,6 +25,7 @@ import { MarksPanel } from './marks-panel';
 import { clampCrop, commonMargins, halfView, isCropped, marginsOf, MAX_CROP, NO_CROP } from './page-display';
 import { PageSource } from './page-source';
 import { RenderCache } from './render-cache';
+import { addTurn, normalize, rotationList, rotationMap, Rotations, turnAnnotation, turnLink } from './rotation';
 import { ViewerSettings } from './viewer-settings';
 import { Crop, DEFAULT_PIECE_VIEW, PieceView, PieceViewStore, Preferences, samePieceView } from '../shared/view-settings';
 import { AddToSetlist } from '../setlists/add-to-setlist';
@@ -99,6 +100,18 @@ export class SheetViewer {
   readonly onePageView = computed(() => halfPageApplies(this.layout()));
   readonly crop = computed(() => this.pieceView().crop ?? NO_CROP);
   readonly detecting = signal(false);
+  /** turned pages (#75) */
+  readonly rotations = computed(() => rotationMap(this.pieceView().rotations));
+  /** night mode, brightness and contrast of the pages as one CSS filter */
+  readonly pageFilter = computed(() => {
+    const { brightness, contrast } = this.pieceView();
+    const parts = [
+      this.prefs.value().nightMode ? 'invert(1) hue-rotate(180deg)' : '',
+      brightness !== 1 ? `brightness(${brightness})` : '',
+      contrast !== 1 ? `contrast(${contrast})` : '',
+    ].filter(Boolean);
+    return parts.length ? parts.join(' ') : 'none';
+  });
   readonly maxCrop = MAX_CROP * 100;
   readonly cropSides: { side: keyof Crop; label: string }[] = [
     { side: 'top', label: $localize`Oben` }, { side: 'bottom', label: $localize`Unten` },
@@ -293,6 +306,7 @@ export class SheetViewer {
       fitWidth: layout.fitWidth,
       dpr: window.devicePixelRatio || 1,
       crop: this.pieceView().crop,
+      rotations: this.rotations(),
     });
     void this.show('keep');
   }
@@ -743,7 +757,7 @@ export class SheetViewer {
       const sample = [...new Set(Array.from({ length: Math.min(6, n) }, (_, i) => Math.round((i * (n - 1)) / Math.max(1, Math.min(6, n) - 1))))];
       const margins: Crop[] = [];
       for (const i of sample) {
-        const canvas = await source.render(i, { width: 360, height: 510, fitWidth: false, dpr: 1 });
+        const canvas = await source.render(i, { width: 360, height: 510, fitWidth: false, dpr: 1, rotations: this.rotations() });
         const ctx = canvas.getContext('2d', { willReadFrequently: true });
         if (!ctx) continue;
         margins.push(marginsOf(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height));
@@ -757,6 +771,56 @@ export class SheetViewer {
     } finally {
       this.detecting.set(false);
     }
+  }
+
+  /** Turns the pages in view (or all pages) clockwise by delta degrees, with their drawings and marks. */
+  async turnPages(delta: number, all = false): Promise<void> {
+    const source = this.source;
+    if (!source) return;
+    const pages = all ? Array.from({ length: source.count }, (_, i) => i) : this.visible();
+    const before = this.rotations();
+    const after = addTurn(before, pages, delta);
+    await this.applyTurn(source, before, after, pages);
+  }
+
+  async resetRotation(): Promise<void> {
+    const source = this.source;
+    if (!source) return;
+    const before = this.rotations();
+    await this.applyTurn(source, before, new Map(), [...before.keys()]);
+  }
+
+  private async applyTurn(source: PageSource, before: Rotations, after: Rotations, pages: number[]): Promise<void> {
+    const step = (p: number) => normalize((after.get(p) ?? 0) - (before.get(p) ?? 0));
+    const changed = pages.filter((p) => step(p) !== 0);
+    if (!changed.length) return;
+    // drawings are in units of the page as shown, so they need its shape before this turn
+    const aspects = new Map<number, number>();
+    for (const p of changed) {
+      if (!this.ink.pages()[p]?.length) continue;
+      const stored = await source.aspect(p);
+      aspects.set(p, (before.get(p) ?? 0) % 180 ? 1 / stored : stored);
+    }
+    this.ink.transform(changed, (p, a) => turnAnnotation(a, step(p), aspects.get(p) ?? 1));
+    const links = this.pieceView().links.map((l) => (step(l.page) || step(l.targetPage) ? turnLink(l, step(l.page), step(l.targetPage)) : l));
+    this.updatePieceView({ rotations: rotationList(after), links });
+    this.applyLayout();
+  }
+
+  setBrightness(value: number): void {
+    this.updatePieceView({ brightness: Math.round(value * 100) / 100 });
+  }
+
+  setContrast(value: number): void {
+    this.updatePieceView({ contrast: Math.round(value * 100) / 100 });
+  }
+
+  percent(value: number): number {
+    return Math.round(value * 100);
+  }
+
+  resetAdjustments(): void {
+    this.updatePieceView({ brightness: 1, contrast: 1 });
   }
 
   private updatePieceView(patch: Partial<PieceView>): void {

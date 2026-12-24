@@ -1813,6 +1813,7 @@ components:
         yearTo: { type: integer, format: int32 }
         favourite: { type: boolean }
         played: { type: boolean }
+        shared: { type: boolean, description: 'true: only pieces shared with the user, false: only the own' }
         sort: { $ref: '#/components/schemas/PieceSort' }
 
     CollectionInput:

@@ -13,7 +13,6 @@ import io.github.patrickpraher.notenbank.storage.FileStore;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.OptimisticLockException;
 import jakarta.transaction.Transactional;
-import jakarta.ws.rs.NotFoundException;
 import org.jboss.logging.Logger;
 
 import java.io.IOException;
@@ -86,17 +85,17 @@ public class PieceService {
     }
 
     /**
-     * Adds and removes list values on several pieces in one transaction. All pieces must belong
-     * to the user, otherwise nothing changes (404).
+     * Adds and removes list values on several pieces in one transaction. The user must be allowed
+     * to edit all of them (own or shared to edit), otherwise nothing changes (404 or 403).
      *
      * @return the number of pieces that actually changed
      */
     @Transactional
     public int bulkUpdate(BulkUpdate u) {
         List<UUID> ids = u.getPieceIds().stream().distinct().toList();
-        List<PieceEntity> list = PieceEntity.list("id in ?1 and owner = ?2", ids, user.id());
-        if (list.size() != ids.size()) {
-            throw new NotFoundException((ids.size() - list.size()) + " of the pieces do not exist");
+        List<PieceEntity> list = new ArrayList<>();
+        for (UUID id : ids) {
+            list.add(editable(id));
         }
         int changed = 0;
         for (PieceEntity p : list) {

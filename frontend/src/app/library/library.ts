@@ -22,6 +22,7 @@ import { OfflineStore, unreachable } from '../shared/offline';
 import { normalizeFilter, sameFilter } from './collections';
 import { thumbnailUrl } from '../shared/urls';
 import { INSTRUMENT_LABELS, SORT_LABELS, TYPE_LABELS } from '../shared/labels';
+import { Auth } from '../auth/auth';
 import { BulkEdit } from './bulk-edit';
 import { AddToSetlist } from '../setlists/add-to-setlist';
 
@@ -38,6 +39,8 @@ interface Filters {
   key?: string;
   favourite?: boolean;
   played?: boolean;
+  /** only pieces others share with the user (#34) */
+  shared?: boolean;
 }
 
 /** How many recently played pieces the library shows on top */
@@ -64,6 +67,7 @@ export class Library {
   private readonly collectionsApi = inject(CollectionsService);
   private readonly dialog = inject(MatDialog);
   readonly offline = inject(OfflineStore);
+  readonly auth = inject(Auth);
   /** the pieces kept on this device (#28); switched on by itself when the server cannot be reached */
   readonly offlineOnly = signal(false);
   readonly unreachable = signal(false);
@@ -163,6 +167,20 @@ export class Library {
 
   toggleFavouriteFilter(): void {
     this.setFilter('favourite', !this.filters().favourite);
+  }
+
+  toggleSharedFilter(): void {
+    this.setFilter('shared', !this.filters().shared);
+  }
+
+  /** Marks pieces others share with the user, and own pieces that are shared (#34) */
+  sharingLabel(p: PieceSummary): string | null {
+    if (p.ownerName) return this.sharedBy(p.ownerName);
+    return p.shared ? $localize`Geteilt` : null;
+  }
+
+  sharedBy(name: string): string {
+    return $localize`Geteilt von ${name}:name:`;
   }
 
   /** Pieces played at least once, the last one first */

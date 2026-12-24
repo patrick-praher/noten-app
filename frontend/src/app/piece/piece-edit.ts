@@ -11,7 +11,7 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { firstValueFrom } from 'rxjs';
 import {
-  Facets, FacetsService, Instrument, JobsService, JobStatusEnum, MetadataService, MetadataSuggestion,
+  Access, Facets, FacetsService, Instrument, JobsService, JobStatusEnum, MetadataService, MetadataSuggestion,
   MetadataSuggestionStatusEnum, Piece, PieceInput, PieceType,
   PiecesService, Problem, SheetFile,
 } from '../api';
@@ -22,6 +22,9 @@ import { MatDialog } from '@angular/material/dialog';
 import { MediaEditor } from '../shared/media-editor';
 import { MusicBrainzDialog, MusicBrainzDialogData } from './musicbrainz-dialog';
 import { OfflineToggle } from '../shared/offline-toggle';
+import { ShareDialog, ShareTarget } from '../shared/share-dialog';
+import { Auth } from '../auth/auth';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { ChipsField } from '../shared/chips-field';
 import { INSTRUMENT_LABELS, TYPE_LABELS } from '../shared/labels';
 import { fileUrl, thumbnailUrl } from '../shared/urls';
@@ -33,7 +36,7 @@ const KEYS = ['C', 'C#', 'Db', 'D', 'D#', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'G#',
   selector: 'app-piece-edit',
   imports: [
     RouterLink, FormsModule, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule,
-    MatSelectModule, MatSnackBarModule, MatProgressBarModule, ChipsField, OfflineToggle, MediaEditor,
+    MatSelectModule, MatSnackBarModule, MatProgressBarModule, MatTooltipModule, ChipsField, OfflineToggle, MediaEditor,
   ],
   templateUrl: './piece-edit.html',
   styleUrl: './piece-edit.scss',
@@ -53,6 +56,13 @@ export class PieceEdit {
   readonly id = input.required<string>();
 
   readonly piece = signal<Piece | undefined>(undefined);
+  private readonly auth = inject(Auth);
+  /** Shared with the user to view only (#34) */
+  readonly readOnly = computed(() => this.piece()?.access === Access.VIEW);
+  /** Only the owner deletes, splits and shares (an older server sends no access: the own piece) */
+  readonly isOwner = computed(() => (this.piece()?.access ?? Access.OWNER) === Access.OWNER);
+  /** Sharing needs other users, so login */
+  readonly canShare = computed(() => !!this.auth.user()?.authEnabled);
   readonly facets = signal<Facets | undefined>(undefined);
   readonly saving = signal(false);
   readonly violations = signal<Record<string, string>>({});
@@ -176,6 +186,16 @@ export class PieceEdit {
   }
 
   /** Looks the piece up in MusicBrainz (#24); the picked recording's data becomes suggestions. */
+  async share(): Promise<void> {
+    const p = this.piece();
+    if (!p) return;
+    const saved = await firstValueFrom(this.dialog.open<ShareDialog, ShareTarget, boolean>(ShareDialog,
+      { data: { kind: 'piece', id: p.id, title: p.title }, maxWidth: '95vw' }).afterClosed());
+    if (!saved) return;
+    this.api.getPiece({ pieceId: p.id }).subscribe((fresh) => this.piece.update((cur) => (cur ? { ...cur, shared: fresh.shared } : cur)));
+    this.snack.open($localize`Freigabe gespeichert`, undefined, { duration: 3000 });
+  }
+
   async lookUpMusicBrainz(): Promise<void> {
     const p = this.piece();
     if (!p) return;
@@ -226,7 +246,7 @@ export class PieceEdit {
 
   private setPiece(p: Piece): void {
     this.piece.set(p);
-    const { id, version, files, createdAt, updatedAt, lastPlayedAt, favourite, musicBrainzId, ...input } = p;
+    const { id, version, files, createdAt, updatedAt, lastPlayedAt, favourite, musicBrainzId, access, ownerName, shared, ...input } = p;
     this.draft = structuredClone(input);
   }
 

@@ -106,6 +106,11 @@ class SharingTest {
         given().get("/api/v1/pieces/" + shared).then().body("favourite", is(true)).body("lastPlayedAt", notNullValue());
         given().queryParam("favourite", true).get("/api/v1/pieces").then().body("items.id", contains(shared));
 
+        given().contentType(ContentType.JSON).body(Map.of("pieceIds", List.of(shared), "addTags", List.of("Probe")))
+                .post("/api/v1/pieces/bulk-update").then().statusCode(200).body("updated", is(1));
+        given().contentType(ContentType.JSON).body(Map.of("pieceIds", List.of(shared, hidden), "addTags", List.of("x")))
+                .post("/api/v1/pieces/bulk-update").then().statusCode(404);
+
         // only the owner deletes and shares; the rest stays invisible
         given().delete("/api/v1/pieces/" + shared).then().statusCode(403);
         given().get("/api/v1/pieces/" + shared + "/shares").then().statusCode(403);
@@ -130,6 +135,8 @@ class SharingTest {
         given().contentType(ContentType.JSON).body(Map.of("pieceIds", List.of(inSetlist)))
                 .post("/api/v1/setlists/" + setlist + "/entries").then().statusCode(403);
         given().delete("/api/v1/setlists/" + setlist).then().statusCode(403);
+        given().contentType(ContentType.JSON).body(Map.of("pieceIds", List.of(inSetlist), "addTags", List.of("x")))
+                .post("/api/v1/pieces/bulk-update").then().statusCode(403);
         given().get("/api/v1/pieces/" + shared).then().statusCode(404);
         // her annotations on the piece she can see are her own
         given().get("/api/v1/pieces/" + inSetlist + "/annotations").then().statusCode(200);

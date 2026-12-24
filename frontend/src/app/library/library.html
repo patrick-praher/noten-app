@@ -24,6 +24,10 @@
             (click)="toggleFavouriteFilter()"><mat-icon>star</mat-icon> <ng-container i18n>Favoriten</ng-container></button>
     <button mat-stroked-button class="chip" [class.on]="filters().played" [attr.aria-pressed]="!!filters().played"
             (click)="toggleRecentlyPlayed()"><mat-icon>history</mat-icon> <ng-container i18n>Zuletzt gespielt</ng-container></button>
+    @if (auth.user()?.authEnabled) {
+      <button mat-stroked-button class="chip" [class.on]="filters().shared" [attr.aria-pressed]="!!filters().shared"
+              (click)="toggleSharedFilter()"><mat-icon>group</mat-icon> <ng-container i18n>Mit mir geteilt</ng-container></button>
+    }
     @if (offline.pieces().length || offlineOnly()) {
       <button mat-stroked-button class="chip" [class.on]="offlineOnly()" [attr.aria-pressed]="offlineOnly()"
               (click)="toggleOfflineOnly()"><mat-icon>offline_pin</mat-icon> <ng-container i18n>Offline verfügbar</ng-container></button>
@@ -197,8 +201,9 @@
             }
           </div>
           <div class="meta">
-            <div class="title">@if (offline.isPiecePinned(p.id)) {<mat-icon class="pinned" i18n-aria-label aria-label="Offline verfügbar">offline_pin</mat-icon> }{{ p.title }}</div>
+            <div class="title">@if (offline.isPiecePinned(p.id)) {<mat-icon class="pinned" i18n-aria-label aria-label="Offline verfügbar">offline_pin</mat-icon> }@if (sharingLabel(p); as s) {<mat-icon class="pinned" [attr.aria-label]="s" [title]="s">{{ p.ownerName ? 'group' : 'share' }}</mat-icon> }{{ p.title }}</div>
             <div class="sub">{{ people(p) }}{{ p.year ? ' · ' + p.year : '' }}</div>
+            @if (p.ownerName) { <div class="sub owner">{{ sharedBy(p.ownerName) }}</div> }
           </div>
         </a>
         @if (selecting()) {
@@ -226,7 +231,7 @@
           } @else {
             <mat-icon>{{ p.type === 'CHORD_SHEET' ? 'queue_music' : 'description' }}</mat-icon>
           }
-          <span class="title">{{ p.title }}</span>
+          <span class="title">@if (sharingLabel(p); as s) {<mat-icon class="shared" [attr.aria-label]="s" [title]="s">{{ p.ownerName ? 'group' : 'share' }}</mat-icon> }{{ p.title }}</span>
           <span class="sub">{{ people(p) }}</span>
           <span class="sub">{{ p.genres?.join(', ') }}</span>
           <span class="sub year">{{ p.year }}</span>

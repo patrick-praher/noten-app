@@ -19,6 +19,10 @@ import { SetlistsService } from '../api/api/setlists.service';
 import { PieceSummary } from '../api/model/pieceSummary';
 import { PieceType } from '../api/model/pieceType';
 import { Setlist } from '../api/model/setlist';
+import { Access } from '../api/model/access';
+import { Auth } from '../auth/auth';
+import { MatDialog } from '@angular/material/dialog';
+import { ShareDialog, ShareTarget } from '../shared/share-dialog';
 import { SetlistInput } from '../api/model/setlistInput';
 import { formatDay } from './dates';
 import { SetlistPlay } from './setlist-play';
@@ -62,6 +66,21 @@ export class SetlistEdit {
   readonly id = input.required<string>();
 
   readonly setlist = signal<Setlist | undefined>(undefined);
+  private readonly auth = inject(Auth);
+  private readonly dialog = inject(MatDialog);
+  /** Shared with the user to view only (#34) */
+  readonly readOnly = computed(() => this.setlist()?.access === Access.VIEW);
+  readonly isOwner = computed(() => (this.setlist()?.access ?? Access.OWNER) === Access.OWNER);
+  readonly canShare = computed(() => !!this.auth.user()?.authEnabled);
+
+  async share(): Promise<void> {
+    const s = this.setlist();
+    if (!s) return;
+    const saved = await firstValueFrom(this.dialog.open<ShareDialog, ShareTarget, boolean>(ShareDialog,
+      { data: { kind: 'setlist', id: s.id, title: s.name }, maxWidth: '95vw' }).afterClosed());
+    if (!saved) return;
+    this.api.getSetlist({ setlistId: s.id }).subscribe((fresh) => this.setlist.update((cur) => (cur ? { ...cur, shared: fresh.shared } : cur)));
+  }
   readonly saving = signal(false);
   readonly search = signal('');
   readonly results = signal<PieceSummary[]>([]);

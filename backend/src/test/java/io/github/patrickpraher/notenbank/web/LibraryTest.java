@@ -24,6 +24,7 @@ import java.util.zip.ZipOutputStream;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.*;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -60,6 +61,11 @@ class LibraryTest {
                 .put("/api/v1/pieces/" + song + "/chordsheet").then().statusCode(200);
         given().contentType(ContentType.JSON).body(Map.of("tuning", "DROP_D"))
                 .put("/api/v1/pieces/" + song + "/chordsheet/tuning").then().statusCode(200);
+        // a recording and a video
+        given().multiPart("file", "Probe.mp3", MediaTest.mp3(3000, 7), "audio/mpeg").post("/api/v1/pieces/" + sheet + "/media")
+                .then().statusCode(201);
+        given().contentType(ContentType.JSON).body(Map.of("url", "https://youtu.be/abcDEF123_-?t=10", "title", "Vorbild"))
+                .post("/api/v1/pieces/" + song + "/media/links").then().statusCode(201);
         // a setlist and a saved search
         given().contentType(ContentType.JSON).body(Map.of("name", "Konzert " + marker, "date", "2027-01-15",
                         "entries", List.of(Map.of("pieceId", song, "notes", "Capo 2"), Map.of("pieceId", sheet))))
@@ -85,6 +91,10 @@ class LibraryTest {
 
         JsonNode after = normalized(JSON.readTree(given().get("/api/v1/library/manifest").then().extract().asByteArray()));
         assertEquals(before, after);
+        String restored = given().queryParam("q", "Backup " + marker).get("/api/v1/pieces").then().extract().path("items[0].id");
+        String media = given().get("/api/v1/pieces/" + restored + "/media").then().body("title", contains("Probe")).extract().path("[0].id");
+        assertArrayEquals(MediaTest.mp3(3000, 7),
+                given().get("/api/v1/pieces/" + restored + "/media/" + media + "/content").then().statusCode(200).extract().asByteArray());
 
         // importing the same file again adds nothing
         given().multiPart("file", "backup.zip", zip, "application/zip").post("/api/v1/library/import").then().statusCode(200)

@@ -39,6 +39,7 @@
             <mat-icon>auto_fix_high</mat-icon> @if (analysing()) { <ng-container i18n>Analysiere …</ng-container> } @else { <ng-container i18n>Neu analysieren</ng-container> }
           </button>
         }
+        <app-media-editor [pieceId]="p.id" />
       </aside>
 
       <div class="fields">

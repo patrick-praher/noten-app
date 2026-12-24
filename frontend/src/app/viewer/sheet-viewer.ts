@@ -9,7 +9,8 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSliderModule } from '@angular/material/slider';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { firstValueFrom } from 'rxjs';
-import { Piece, PiecesService } from '../api';
+import { MediaService, Piece, PieceMedia, PiecesService } from '../api';
+import { PlayAlong } from '../shared/play-along';
 import { fileUrl } from '../shared/urls';
 import {
   Action, actionForKey, alignToView, bindKey, DEFAULT_KEYS, DisplayMode, halfPageApplies, keyLabel, Layout,
@@ -50,7 +51,7 @@ import { InkToolbar } from './ink-toolbar';
   imports: [
     RouterLink, MatButtonModule, MatButtonToggleModule, MatIconModule, MatProgressSpinnerModule,
     MatSliderModule, MatSlideToggleModule, SetlistBar, AddToSetlist, MetronomePanel, MetronomeIndicator,
-    AutoScrollBar, MarksPanel, InkLayer, InkToolbar,
+    AutoScrollBar, MarksPanel, InkLayer, InkToolbar, PlayAlong,
   ],
   providers: [Metronome, AutoScroll, AnnotationStore],
   templateUrl: './sheet-viewer.html',
@@ -64,6 +65,7 @@ import { InkToolbar } from './ink-toolbar';
 export class SheetViewer {
   readonly removeKeyLabel = (key: string) => $localize`Taste ${keyLabel(key)}:key: entfernen`;
   private readonly api = inject(PiecesService);
+  private readonly mediaApi = inject(MediaService);
   private readonly router = inject(Router);
   readonly settings = inject(ViewerSettings);
   readonly prefs = inject(Preferences);
@@ -106,6 +108,9 @@ export class SheetViewer {
   readonly menuVisible = signal(true);
   readonly settingsOpen = signal(false);
   readonly metronomeOpen = signal(false);
+  /** recordings and videos to play along with (#31) */
+  readonly media = signal<PieceMedia[]>([]);
+  readonly playAlongOpen = signal(false);
   private readonly dialog = inject(MatDialog);
   // ---- bookmarks and jump marks (#21)
   readonly marksOpen = signal(false);
@@ -219,6 +224,9 @@ export class SheetViewer {
       this.pieceView.set(view);
       this.pieceViewId = id;
       this.piece.set(piece);
+      this.playAlongOpen.set(false);
+      this.media.set([]);
+      firstValueFrom(this.mediaApi.listMedia({ pieceId: id })).then((m) => { if (this.piece()?.id === id) this.media.set(m); }, () => undefined);
       this.api.recordPlayed({ pieceId: id }).subscribe({ error: () => undefined }); // for "recently played"
       this.metronome.usePiece(piece);
       this.autoScroll.stop();
@@ -434,7 +442,7 @@ export class SheetViewer {
   scheduleMenuHide(): void {
     clearTimeout(this.menuTimer);
     this.menuTimer = setTimeout(() => {
-      if (!this.settingsOpen() && !this.metronomeOpen() && !this.marksOpen()) this.menuVisible.set(false);
+      if (!this.settingsOpen() && !this.metronomeOpen() && !this.marksOpen() && !this.playAlongOpen()) this.menuVisible.set(false);
     }, MENU_HIDE_MS);
   }
 
@@ -479,11 +487,21 @@ export class SheetViewer {
     this.updatePieceView({ scrollDuration: seconds });
   }
 
+  togglePlayAlong(): void {
+    this.playAlongOpen.update((v) => !v);
+    if (this.playAlongOpen()) {
+      this.settingsOpen.set(false);
+      this.marksOpen.set(false);
+      this.metronomeOpen.set(false);
+    } else this.scheduleMenuHide();
+  }
+
   toggleMetronome(): void {
     this.metronomeOpen.update((v) => !v);
     if (this.metronomeOpen()) {
       this.settingsOpen.set(false);
       this.marksOpen.set(false);
+      this.playAlongOpen.set(false);
     }
     else this.scheduleMenuHide();
   }
@@ -493,6 +511,7 @@ export class SheetViewer {
     if (this.settingsOpen()) {
       this.metronomeOpen.set(false);
       this.marksOpen.set(false);
+      this.playAlongOpen.set(false);
     }
     this.learning.set(null);
     if (!this.settingsOpen()) this.scheduleMenuHide();
@@ -544,6 +563,7 @@ export class SheetViewer {
     if (this.marksOpen()) {
       this.settingsOpen.set(false);
       this.metronomeOpen.set(false);
+      this.playAlongOpen.set(false);
     } else {
       this.scheduleMenuHide();
     }

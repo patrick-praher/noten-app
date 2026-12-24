@@ -10,7 +10,8 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatDialog } from '@angular/material/dialog';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { forkJoin, from } from 'rxjs';
-import { ChordSheetsService, Piece, PiecesService, Tuning } from '../api';
+import { ChordSheetsService, MediaService, Piece, PieceMedia, PiecesService, Tuning } from '../api';
+import { PlayAlong } from '../shared/play-along';
 import { tuningInfo, TUNINGS } from './tunings';
 import { actionForKey } from '../viewer/navigation';
 import { ViewerSettings } from '../viewer/viewer-settings';
@@ -38,7 +39,7 @@ const COLUMN_GAP = 48;
   imports: [
     RouterLink, MatButtonModule, MatButtonToggleModule, MatIconModule, MatMenuModule, MatProgressBarModule,
     MatSnackBarModule, MatTooltipModule, SongView, ChordPanel, SetlistBar, AddToSetlist,
-    MetronomePanel, MetronomeIndicator, AutoScrollBar,
+    MetronomePanel, MetronomeIndicator, AutoScrollBar, PlayAlong,
   ],
   providers: [Metronome, AutoScroll],
   templateUrl: './chord-viewer.html',
@@ -51,6 +52,7 @@ const COLUMN_GAP = 48;
 export class ChordViewer {
   private readonly piecesApi = inject(PiecesService);
   private readonly sheetsApi = inject(ChordSheetsService);
+  private readonly mediaApi = inject(MediaService);
   private readonly router = inject(Router);
   private readonly snack = inject(MatSnackBar);
   private readonly dialog = inject(MatDialog);
@@ -67,6 +69,9 @@ export class ChordViewer {
   readonly play = inject(SetlistPlay);
   readonly metronome = inject(Metronome);
   readonly metronomeOpen = signal(false);
+  /** recordings and videos to play along with (#31) */
+  readonly media = signal<PieceMedia[]>([]);
+  readonly playAlongOpen = signal(false);
   readonly autoScroll = inject(AutoScroll);
 
   readonly piece = signal<Piece | undefined>(undefined);
@@ -143,6 +148,9 @@ export class ChordViewer {
         this.loaded = { id, view };
         this.local.set(view);
         this.piece.set(piece);
+        this.playAlongOpen.set(false);
+        this.media.set([]);
+        this.mediaApi.listMedia({ pieceId: id }).subscribe({ next: (m) => { if (this.piece()?.id === id) this.media.set(m); }, error: () => undefined });
         this.piecesApi.recordPlayed({ pieceId: id }).subscribe({ error: () => undefined }); // for "recently played"
         this.tuning.set(sheet.tuning ?? Tuning.STANDARD);
         const song = parseChordPro(sheet.source);

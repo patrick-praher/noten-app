@@ -70,6 +70,19 @@ test.describe('touch targets', () => {
     expect(await smallTargets(page)).toEqual([]);
   });
 
+  test('play-along panel', async ({ page }) => {
+    await page.goto(PAGES['sheet']);
+    await ready['sheet'](page);
+    await page.locator('.stage').tap({ position: { x: 400, y: 300 } });
+    await page.getByRole('button', { name: 'Mitspielen' }).click();
+    await expect(page.getByRole('heading', { name: 'Mitspielen' })).toBeVisible();
+    expect(await smallTargets(page)).toEqual([]);
+    await page.getByRole('radio', { name: /Vorbild/ }).click();
+    await expect(page.getByRole('button', { name: 'Video laden' })).toBeVisible(); // nothing from YouTube before this
+    expect(await page.locator('app-play-along iframe').count()).toBe(0);
+    expect(await smallTargets(page)).toEqual([]);
+  });
+
   test('offline toggle on a piece', async ({ page }) => {
     await page.goto('/pieces/00000000-0000-4000-8000-000000000001');
     const toggle = page.getByRole('switch', { name: 'Offline verfügbar' });

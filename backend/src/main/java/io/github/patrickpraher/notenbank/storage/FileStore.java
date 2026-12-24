@@ -28,6 +28,11 @@ public interface FileStore {
         return "files/" + sha256.substring(0, 2) + "/" + sha256;
     }
 
+    /** Recordings (#31) are kept apart from sheets so each side cleans up only its own content. */
+    static String mediaKey(String sha256) {
+        return "media/" + sha256.substring(0, 2) + "/" + sha256;
+    }
+
     static String thumbnailKey(String sha256) {
         return "thumbnails/" + sha256.substring(0, 2) + "/" + sha256 + ".png";
     }

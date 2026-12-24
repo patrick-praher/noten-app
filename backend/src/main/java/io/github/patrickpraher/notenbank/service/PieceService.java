@@ -6,6 +6,7 @@ import io.github.patrickpraher.notenbank.api.model.Piece;
 import io.github.patrickpraher.notenbank.api.model.PieceInput;
 import io.github.patrickpraher.notenbank.domain.CreditRole;
 import io.github.patrickpraher.notenbank.domain.PieceEntity;
+import io.github.patrickpraher.notenbank.domain.PieceMediaEntity;
 import io.github.patrickpraher.notenbank.domain.SheetFileEntity;
 import io.github.patrickpraher.notenbank.security.CurrentUser;
 import io.github.patrickpraher.notenbank.storage.FileStore;
@@ -150,10 +151,21 @@ public class PieceService {
     public void delete(UUID id) {
         PieceEntity e = get(id);
         List<SheetFileEntity> files = List.copyOf(e.files);
+        List<String> recordings = PieceMediaEntity.audioShas(id);
+        PieceMediaEntity.delete("pieceId", id);
         e.delete();
         PieceEntity.getEntityManager().flush();
         for (SheetFileEntity f : files) {
             deleteContentIfUnused(f.sha256, f.pageCount);
+        }
+        for (String sha : recordings) {
+            if (PieceMediaEntity.countBySha(sha) == 0) {
+                try {
+                    fileStore.delete(FileStore.mediaKey(sha));
+                } catch (IOException ex) {
+                    LOG.warnf(ex, "Could not delete recording %s", sha);
+                }
+            }
         }
     }
 

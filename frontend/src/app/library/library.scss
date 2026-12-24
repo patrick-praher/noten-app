@@ -61,3 +61,22 @@
 .card-wrap.selected .card { outline: 3px solid var(--mat-sys-primary); outline-offset: 2px; border-radius: 12px; }
 .row-wrap.selected { background: var(--mat-sys-secondary-container); }
 .card, .row { -webkit-touch-callout: none; user-select: none; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+.chip { min-height: 48px; border-radius: 24px; }
+.chip.on { background: var(--mat-sys-secondary-container); color: var(--mat-sys-on-secondary-container); border-color: transparent; }
+
+.fav mat-icon { color: var(--mat-sys-outline); }
+.fav.on mat-icon { color: #e3a008; font-variation-settings: 'FILL' 1; }
+.card-wrap .fav { position: absolute; top: 4px; left: 4px; background: rgba(255, 255, 255, .85); }
+
+.recent { margin: 4px 0 8px;
+  h2 { font: var(--mat-sys-title-medium); margin: 0 0 8px; } }
+.recent-row { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 8px; scroll-snap-type: x proximity; }
+.recent-card { flex: 0 0 96px; display: flex; flex-direction: column; gap: 4px; text-decoration: none; color: inherit;
+  scroll-snap-align: start;
+  .title { font-size: .85rem; } }
+.recent-thumb { aspect-ratio: 210 / 297; border-radius: 8px; overflow: hidden; background: white; display: flex;
+  align-items: center; justify-content: center; box-shadow: 0 0 0 1px var(--mat-sys-outline-variant);
+  img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+  mat-icon { font-size: 40px; width: 40px; height: 40px; color: var(--mat-sys-outline); } }

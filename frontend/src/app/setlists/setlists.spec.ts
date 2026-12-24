@@ -8,8 +8,8 @@ import { playParams, playRoute } from './setlist-play';
 const setlist: Setlist = {
   id: 's1', name: 'Probe', version: 3, updatedAt: '2027-01-01T00:00:00Z', date: '2027-05-08',
   entries: [
-    { id: 'e1', piece: { id: 'p1', title: 'A', type: PieceType.SHEET }, notes: 'nur 2 Strophen' },
-    { id: 'e2', piece: { id: 'p2', title: 'B', type: PieceType.CHORD_SHEET }, notes: '' },
+    { id: 'e1', piece: { id: 'p1', title: 'A', type: PieceType.SHEET, favourite: false }, notes: 'nur 2 Strophen' },
+    { id: 'e2', piece: { id: 'p2', title: 'B', type: PieceType.CHORD_SHEET, favourite: false }, notes: '' },
   ],
 };
 

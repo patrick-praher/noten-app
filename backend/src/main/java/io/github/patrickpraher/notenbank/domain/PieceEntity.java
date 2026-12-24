@@ -106,6 +106,10 @@ public class PieceEntity extends PanacheEntityBase {
     @Column(name = "last_played_at")
     public Instant lastPlayedAt;
 
+    /** Changed by bulk updates only, so marking does not change the version */
+    @Column(nullable = false)
+    public boolean favourite;
+
     public static Optional<PieceEntity> findByIdAndOwner(UUID id, String owner) {
         return find("id = ?1 and owner = ?2", id, owner).firstResultOptional();
     }

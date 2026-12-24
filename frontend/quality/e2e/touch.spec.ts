@@ -10,7 +10,7 @@ async function smallTargets(page: Page): Promise<string[]> {
 }
 
 const ready: Record<string, (page: Page) => Promise<void>> = {
-  library: (p) => expect(p.getByText('Marsch in D')).toBeVisible(),
+  library: (p) => expect(p.locator('.grid').getByText('Marsch in D')).toBeVisible(),
   setlists: (p) => expect(p.getByText('Sommerfest')).toBeVisible(),
   setlist: (p) => expect(p.getByText('Walzer in G')).toBeVisible(),
   piece: (p) => expect(p.getByRole('textbox', { name: 'Titel', exact: true })).toHaveValue('Marsch in D'),
@@ -37,6 +37,15 @@ test.describe('touch targets', () => {
     expect(await smallTargets(page)).toEqual([]);
     await page.locator('.selection-bar').getByRole('button', { name: 'Bearbeiten' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
+    expect(await smallTargets(page)).toEqual([]);
+  });
+
+  test('library collections', async ({ page }) => {
+    await page.goto(PAGES['library']);
+    await expect(page.getByRole('heading', { name: 'Zuletzt gespielt' })).toBeVisible();
+    await page.getByRole('button', { name: 'Sommerfest-Lieder' }).click();
+    await page.getByRole('button', { name: 'Sammlung Sommerfest-Lieder bearbeiten' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Umbenennen' })).toBeVisible();
     expect(await smallTargets(page)).toEqual([]);
   });
 

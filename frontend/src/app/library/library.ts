@@ -10,11 +10,15 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
-import { Subscription } from 'rxjs';
+import { MatMenuModule } from '@angular/material/menu';
+import { MatDialog } from '@angular/material/dialog';
+import { firstValueFrom, Subscription } from 'rxjs';
 import {
-  Facets, FacetsService, ImportItem, ImportService, Instrument, ListPiecesRequestParams,
-  PieceSort, PieceSummary, PieceType, PiecesService,
+  Collection, CollectionFilter, CollectionsService, Facets, FacetsService, ImportItem, ImportService, Instrument,
+  ListPiecesRequestParams, PieceSort, PieceSummary, PieceType, PiecesService,
 } from '../api';
+import { NameDialog, NameDialogData } from '../shared/name-dialog';
+import { normalizeFilter, sameFilter } from './collections';
 import { thumbnailUrl } from '../shared/urls';
 import { INSTRUMENT_LABELS, SORT_LABELS, TYPE_LABELS } from '../shared/labels';
 import { BulkEdit } from './bulk-edit';
@@ -31,7 +35,12 @@ interface Filters {
   genre?: string;
   tag?: string;
   key?: string;
+  favourite?: boolean;
+  played?: boolean;
 }
+
+/** How many recently played pieces the library shows on top */
+const RECENT = 12;
 
 const PAGE_SIZE = 48;
 
@@ -39,7 +48,7 @@ const PAGE_SIZE = 48;
   selector: 'app-library',
   imports: [
     RouterLink, FormsModule, MatButtonModule, MatButtonToggleModule, MatFormFieldModule, MatIconModule,
-    MatInputModule, MatProgressBarModule, MatSelectModule, MatSnackBarModule, BulkEdit, AddToSetlist,
+    MatInputModule, MatProgressBarModule, MatSelectModule, MatSnackBarModule, MatMenuModule, BulkEdit, AddToSetlist,
   ],
   host: { '(document:keydown.escape)': 'stopSelecting()' },
   templateUrl: './library.html',
@@ -51,6 +60,10 @@ export class Library {
   private readonly facetsApi = inject(FacetsService);
   private readonly importApi = inject(ImportService);
   private readonly snack = inject(MatSnackBar);
+  private readonly collectionsApi = inject(CollectionsService);
+  private readonly dialog = inject(MatDialog);
+  readonly favouriteLabel = (p: PieceSummary) => p.favourite ? $localize`${p.title}:title: aus den Favoriten entfernen` : $localize`${p.title}:title: zu den Favoriten`;
+  readonly collectionMenuLabel = (name: string) => $localize`Sammlung ${name}:name: bearbeiten`;
 
   readonly typeLabels = TYPE_LABELS;
   readonly instrumentLabels = INSTRUMENT_LABELS;
@@ -82,6 +95,17 @@ export class Library {
   private suppressClick = false;
 
   readonly activeFilterCount = computed(() => Object.values(this.filters()).filter((v) => v).length);
+  readonly searching = computed(() => this.activeFilterCount() > 0 || !!this.query().trim());
+
+  /** saved searches (#36) */
+  readonly collections = signal<Collection[]>([]);
+  readonly currentFilter = computed<CollectionFilter>(() => normalizeFilter({
+    q: this.debouncedQuery() || undefined, ...this.filters(), sort: this.sort(),
+  }));
+  /** the saved search that is shown now */
+  readonly activeCollection = computed(() => this.collections().find((c) => sameFilter(c.filter, this.currentFilter())));
+  readonly recent = signal<PieceSummary[]>([]);
+  readonly showRecent = computed(() => !this.searching() && !this.sort() && !this.selecting() && this.recent().length > 0);
 
   private page = 0;
   private request?: Subscription;
@@ -95,6 +119,8 @@ export class Library {
     });
     effect(() => localStorage.setItem('notenbank.libraryView', this.view()));
     this.loadFacets();
+    this.loadCollections();
+    this.loadRecent();
   }
 
   private readonly params = computed<ListPiecesRequestParams>(() => ({
@@ -118,6 +144,107 @@ export class Library {
     this.filters.set({});
     this.query.set('');
     this.debouncedQuery.set('');
+  }
+
+  // ---- favourites, recently played, saved searches (#36) ------------------------
+
+  toggleFavouriteFilter(): void {
+    this.setFilter('favourite', !this.filters().favourite);
+  }
+
+  /** Pieces played at least once, the last one first */
+  toggleRecentlyPlayed(): void {
+    const on = !this.filters().played;
+    this.setFilter('played', on);
+    this.sort.set(on ? PieceSort.LAST_PLAYED : undefined);
+  }
+
+  /** Shows the saved search; tapped again it is left. */
+  applyCollection(c: Collection): void {
+    if (this.activeCollection()?.id === c.id) {
+      this.clearFilters();
+      this.sort.set(undefined);
+      return;
+    }
+    const { q, sort, ...filters } = normalizeFilter(c.filter);
+    this.filters.set(filters as Filters);
+    this.query.set(q ?? '');
+    this.debouncedQuery.set(q ?? '');
+    this.sort.set(sort);
+  }
+
+  async saveCollection(): Promise<void> {
+    const name = await this.askName({ title: $localize`Suche speichern`, action: $localize`Speichern`, name: this.query().trim(),
+      placeholder: $localize`z. B. Advent, Hochzeit, Gitarre leicht` });
+    if (!name) return;
+    try {
+      const c = await firstValueFrom(this.collectionsApi.createCollection({ collectionInput: { name, filter: this.currentFilter() } }));
+      this.collections.update((list) => sortByName([...list, c]));
+      this.snack.open($localize`Als Sammlung „${name}:name:“ gespeichert`, undefined, { duration: 3000 });
+    } catch (e) {
+      this.error(e as HttpErrorResponse);
+    }
+  }
+
+  async renameCollection(c: Collection): Promise<void> {
+    const name = await this.askName({ title: $localize`Sammlung umbenennen`, action: $localize`Umbenennen`, name: c.name });
+    if (!name || name === c.name) return;
+    this.updateCollection(c, { name, filter: c.filter });
+  }
+
+  /** Saves what is shown now (after changing filters) into the collection */
+  overwriteCollection(c: Collection): void {
+    this.updateCollection(c, { name: c.name, filter: this.currentFilter() });
+  }
+
+  deleteCollection(c: Collection): void {
+    this.collectionsApi.deleteCollection({ collectionId: c.id }).subscribe({
+      next: () => {
+        this.collections.update((list) => list.filter((x) => x.id !== c.id));
+        this.snack.open($localize`Sammlung „${c.name}:name:“ gelöscht`, $localize`Rückgängig`, { duration: 6000 }).onAction()
+          .subscribe(() => this.collectionsApi.createCollection({ collectionInput: { name: c.name, filter: c.filter } })
+            .subscribe((back) => this.collections.update((list) => sortByName([...list, back]))));
+      },
+      error: (e: HttpErrorResponse) => this.error(e),
+    });
+  }
+
+  toggleFavourite(event: Event, p: PieceSummary): void {
+    event.preventDefault();
+    event.stopPropagation();
+    const favourite = !p.favourite;
+    const flip = (list: PieceSummary[]) => list.map((x) => (x.id === p.id ? { ...x, favourite } : x));
+    this.items.update(flip);
+    this.recent.update(flip);
+    const call = favourite ? this.piecesApi.addFavourite({ pieceId: p.id }) : this.piecesApi.removeFavourite({ pieceId: p.id });
+    call.subscribe({
+      error: (e: HttpErrorResponse) => {
+        const back = (list: PieceSummary[]) => list.map((x) => (x.id === p.id ? { ...x, favourite: !favourite } : x));
+        this.items.update(back);
+        this.recent.update(back);
+        this.error(e);
+      },
+    });
+  }
+
+  private updateCollection(c: Collection, input: { name: string; filter: CollectionFilter }): void {
+    this.collectionsApi.updateCollection({ collectionId: c.id, collectionInput: input }).subscribe({
+      next: (saved) => this.collections.update((list) => sortByName(list.map((x) => (x.id === saved.id ? saved : x)))),
+      error: (e: HttpErrorResponse) => this.error(e),
+    });
+  }
+
+  private askName(data: NameDialogData): Promise<string | undefined> {
+    return firstValueFrom(this.dialog.open<NameDialog, NameDialogData, string>(NameDialog, { data }).afterClosed());
+  }
+
+  private loadCollections(): void {
+    this.collectionsApi.listCollections().subscribe({ next: (list) => this.collections.set(list), error: () => undefined });
+  }
+
+  private loadRecent(): void {
+    this.piecesApi.listPieces({ played: true, sort: PieceSort.LAST_PLAYED, size: RECENT })
+      .subscribe({ next: (page) => this.recent.set(page.items), error: () => undefined });
   }
 
   loadMore(): void {
@@ -314,9 +441,13 @@ export class Library {
     return parts.join(', ');
   }
 
-  private error(e: HttpErrorResponse): void {
-    const detail = e.error?.detail ?? e.message;
+  private error(e: HttpErrorResponse | Error): void {
+    const detail = (e instanceof HttpErrorResponse ? e.error?.detail : undefined) ?? e.message;
     this.snack.open($localize`Fehler: ${detail}:detail:`, 'OK', { duration: 8000 });
 
   }
+}
+
+function sortByName(list: Collection[]): Collection[] {
+  return [...list].sort((a, b) => a.name.localeCompare(b.name));
 }

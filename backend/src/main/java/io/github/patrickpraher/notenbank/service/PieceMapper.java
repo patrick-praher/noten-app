@@ -70,6 +70,7 @@ public final class PieceMapper {
         p.setCreatedAt(odt(e.createdAt));
         p.setUpdatedAt(odt(e.updatedAt));
         p.setLastPlayedAt(odt(e.lastPlayedAt));
+        p.setFavourite(e.favourite);
         return p;
     }
 
@@ -88,6 +89,8 @@ public final class PieceMapper {
         if (!e.files.isEmpty()) {
             s.setFirstFileId(e.files.getFirst().id);
         }
+        s.setFavourite(e.favourite);
+        s.setLastPlayedAt(odt(e.lastPlayedAt));
         return s;
     }
 

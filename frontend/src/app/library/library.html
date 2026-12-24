@@ -19,6 +19,33 @@
     </button>
   </div>
 
+  <div class="chips" role="toolbar" i18n-aria-label aria-label="Sammlungen">
+    <button mat-stroked-button class="chip" [class.on]="filters().favourite" [attr.aria-pressed]="!!filters().favourite"
+            (click)="toggleFavouriteFilter()"><mat-icon>star</mat-icon> <ng-container i18n>Favoriten</ng-container></button>
+    <button mat-stroked-button class="chip" [class.on]="filters().played" [attr.aria-pressed]="!!filters().played"
+            (click)="toggleRecentlyPlayed()"><mat-icon>history</mat-icon> <ng-container i18n>Zuletzt gespielt</ng-container></button>
+    @for (c of collections(); track c.id) {
+      @let on = activeCollection()?.id === c.id;
+      <button mat-stroked-button class="chip" [class.on]="on" [attr.aria-pressed]="on" (click)="applyCollection(c)">
+        <mat-icon>saved_search</mat-icon> {{ c.name }}
+      </button>
+      @if (on) {
+        <button mat-icon-button [matMenuTriggerFor]="collectionMenu" [matMenuTriggerData]="{ c }" [attr.aria-label]="collectionMenuLabel(c.name)">
+          <mat-icon>more_vert</mat-icon>
+        </button>
+      }
+    }
+    @if (searching() && !activeCollection()) {
+      <button mat-button (click)="saveCollection()"><mat-icon>bookmark_add</mat-icon> <ng-container i18n>Suche speichern</ng-container></button>
+    }
+  </div>
+  <mat-menu #collectionMenu="matMenu">
+    <ng-template matMenuContent let-c="c">
+      <button mat-menu-item (click)="renameCollection(c)"><mat-icon>edit</mat-icon> <ng-container i18n>Umbenennen</ng-container></button>
+      <button mat-menu-item (click)="deleteCollection(c)"><mat-icon>delete</mat-icon> <ng-container i18n>Löschen</ng-container></button>
+    </ng-template>
+  </mat-menu>
+
   @let f = facets();
   <div class="filter-row">
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -89,6 +116,26 @@
     </mat-button-toggle-group>
   </div>
 
+  @if (showRecent()) {
+    <section class="recent" aria-labelledby="recent-heading">
+      <h2 id="recent-heading" i18n>Zuletzt gespielt</h2>
+      <div class="recent-row">
+        @for (p of recent(); track p.id) {
+          <a class="recent-card" [routerLink]="open(p)">
+            <div class="recent-thumb">
+              @if (thumb(p); as src) {
+                <img [src]="src" alt="" loading="lazy" />
+              } @else {
+                <mat-icon>{{ p.type === 'CHORD_SHEET' ? 'queue_music' : 'description' }}</mat-icon>
+              }
+            </div>
+            <span class="title">{{ p.title }}</span>
+          </a>
+        }
+      </div>
+    </section>
+  }
+
   @if (uploadPercent() !== null) {
     <mat-progress-bar mode="determinate" [value]="uploadPercent()" i18n-aria-label aria-label="Hochladen" />
     <p class="upload-status" role="status" i18n>Hochladen … {{ uploadPercent() }} %</p>
@@ -148,6 +195,8 @@
         @if (selecting()) {
           <mat-icon class="check" aria-hidden="true">{{ isSelected(p) ? 'check_circle' : 'radio_button_unchecked' }}</mat-icon>
         } @else {
+          <button mat-icon-button class="fav" [class.on]="p.favourite" [attr.aria-pressed]="p.favourite" [attr.aria-label]="favouriteLabel(p)"
+                  (click)="toggleFavourite($event, p)"><mat-icon>star</mat-icon></button>
           <a mat-icon-button class="edit" [routerLink]="['/pieces', p.id]" [attr.aria-label]="editLabel(p.title)"><mat-icon>edit</mat-icon></a>
         }
         </div>
@@ -174,6 +223,8 @@
           <span class="sub year">{{ p.year }}</span>
           <span class="sub key">{{ p.key }}</span>
         </a>
+        <button mat-icon-button class="fav" [class.on]="p.favourite" [attr.aria-pressed]="p.favourite" [attr.aria-label]="favouriteLabel(p)"
+                (click)="toggleFavourite($event, p)"><mat-icon>star</mat-icon></button>
         <a mat-icon-button [routerLink]="['/pieces', p.id]" [attr.aria-label]="editLabel(p.title)"><mat-icon>edit</mat-icon></a>
         </div>
       }

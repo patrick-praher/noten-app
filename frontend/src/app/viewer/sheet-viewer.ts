@@ -174,6 +174,7 @@ export class SheetViewer {
       this.pieceView.set(view);
       this.pieceViewId = id;
       this.piece.set(piece);
+      this.api.recordPlayed({ pieceId: id }).subscribe({ error: () => undefined }); // for "recently played"
       this.metronome.usePiece(piece);
       this.autoScroll.stop();
       if (!piece.files.length) {

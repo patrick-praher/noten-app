@@ -136,6 +136,7 @@ export class ChordViewer {
         this.loaded = { id, view };
         this.local.set(view);
         this.piece.set(piece);
+        this.piecesApi.recordPlayed({ pieceId: id }).subscribe({ error: () => undefined }); // for "recently played"
         const song = parseChordPro(sheet.source);
         this.source.set(song);
         this.autoScroll.stop();

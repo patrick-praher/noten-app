@@ -38,6 +38,11 @@ tags:
       and defaults for all pieces. Pedal key bindings stay on the device.
   - name: Annotations
     description: Drawings on sheet pages per user and piece (pen, highlighter, text, stamps) in layers.
+  - name: Band
+    description: |
+      Band mode (#35): a leader's piece and page are followed live by other tablets, and a phone
+      can turn the leader's pages. Sessions are made here; the live part is the WebSocket
+      `/api/v1/band/sessions/{code}/live?role=leader|follower|remote`, see docs/BAND.md.
   - name: Media
     description: Recordings and YouTube videos attached to a piece for playing along (hand-written resource for upload and streaming).
   - name: Library
@@ -567,6 +572,43 @@ paths:
               schema: { $ref: '#/components/schemas/LibraryImportResult' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '413': { $ref: '#/components/responses/BadRequest' }
+
+  /band/sessions:
+    post:
+      tags: [Band]
+      operationId: createBandSession
+      summary: Start a band session; the caller becomes its leader
+      responses:
+        '201':
+          description: The session
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BandSession' }
+
+  /band/sessions/{code}:
+    parameters:
+      - name: code
+        in: path
+        required: true
+        schema: { type: string, pattern: '^[A-Za-z0-9]{6}$' }
+    get:
+      tags: [Band]
+      operationId: getBandSession
+      summary: Whether a session exists and who is in it, before joining
+      responses:
+        '200':
+          description: The session
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BandSession' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Band]
+      operationId: endBandSession
+      summary: End a session; only the leader sees it (others get 404), everybody is disconnected
+      responses:
+        '204': { description: Ended }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /me/preferences:
     get:
@@ -1484,6 +1526,16 @@ components:
             properties:
               pieceId: { type: string, format: uuid, description: Id of a piece in this file }
               notes: { type: string, maxLength: 500 }
+
+    BandSession:
+      type: object
+      required: [code, leaderOnline, followers, remotes, mine]
+      properties:
+        code: { type: string, description: '6 characters without look-alikes (no 0/O, 1/I/L)' }
+        leaderOnline: { type: boolean }
+        followers: { type: integer, format: int32 }
+        remotes: { type: integer, format: int32 }
+        mine: { type: boolean, description: The caller is the leader }
 
     PieceMedia:
       type: object

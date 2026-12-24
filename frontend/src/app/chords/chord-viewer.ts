@@ -12,6 +12,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { forkJoin, from } from 'rxjs';
 import { ChordSheetsService, MediaService, Piece, PieceMedia, PiecesService, Tuning } from '../api';
 import { PlayAlong } from '../shared/play-along';
+import { Band } from '../shared/band';
 import { tuningInfo, TUNINGS } from './tunings';
 import { actionForKey } from '../viewer/navigation';
 import { ViewerSettings } from '../viewer/viewer-settings';
@@ -53,6 +54,7 @@ export class ChordViewer {
   private readonly piecesApi = inject(PiecesService);
   private readonly sheetsApi = inject(ChordSheetsService);
   private readonly mediaApi = inject(MediaService);
+  readonly band = inject(Band);
   private readonly router = inject(Router);
   private readonly snack = inject(MatSnackBar);
   private readonly dialog = inject(MatDialog);
@@ -120,6 +122,23 @@ export class ChordViewer {
 
   constructor() {
     effect(() => this.load(this.id()));
+    // band mode (#35): the leader shares piece and scroll position, phones scroll it; followers go along
+    effect(() => {
+      const p = this.piece();
+      if (this.band.role() !== 'leader' || !p || p.id !== this.id() || !this.source()) return;
+      untracked(() => this.publishPosition());
+    });
+    const turns = this.band.turns.subscribe((d) => this.scroll(d === 'next' ? 1 : -1));
+    inject(DestroyRef).onDestroy(() => {
+      turns.unsubscribe();
+      clearTimeout(this.publishTimer);
+    });
+    effect(() => {
+      const t = this.band.target();
+      const p = this.piece();
+      if (this.band.role() !== 'follower' || !t || !p || t.pieceId !== p.id || !this.source()) return;
+      untracked(() => setTimeout(() => this.scrollToFraction(t.scroll ?? 0)));
+    });
     effect(() => {
       const setlist = this.setlist();
       const entry = this.entry();
@@ -290,6 +309,36 @@ export class ChordViewer {
       return direction > 0 ? el.scrollLeft + el.clientWidth >= el.scrollWidth - 2 : el.scrollLeft <= 2;
     }
     return direction > 0 ? el.scrollTop + el.clientHeight >= el.scrollHeight - 2 : el.scrollTop <= 2;
+  }
+
+  private publishTimer?: ReturnType<typeof setTimeout>;
+
+  /** Scrolled by hand, auto-scroll or pedal: followers see it shortly after. */
+  onScrolled(): void {
+    if (this.band.role() !== 'leader') return;
+    clearTimeout(this.publishTimer);
+    this.publishTimer = setTimeout(() => this.publishPosition(), 120);
+  }
+
+  private publishPosition(): void {
+    const p = this.piece();
+    if (!p) return;
+    this.band.publish({ pieceId: p.id, title: p.title, kind: 'CHORD_SHEET', page: 0, scroll: this.scrollFraction() });
+  }
+
+  private scrollFraction(): number {
+    const el = this.scroller()?.nativeElement;
+    if (!el) return 0;
+    const two = this.view().columns === 2;
+    const range = two ? el.scrollWidth - el.clientWidth : el.scrollHeight - el.clientHeight;
+    return range > 0 ? Math.round(((two ? el.scrollLeft : el.scrollTop) / range) * 1000) / 1000 : 0;
+  }
+
+  private scrollToFraction(f: number): void {
+    const el = this.scroller()?.nativeElement;
+    if (!el) return;
+    if (this.view().columns === 2) el.scrollTo({ left: f * (el.scrollWidth - el.clientWidth), behavior: 'smooth' });
+    else el.scrollTo({ top: f * (el.scrollHeight - el.clientHeight), behavior: 'smooth' });
   }
 
   private scrollToEnd(): void {

@@ -11,6 +11,7 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { firstValueFrom } from 'rxjs';
 import { MediaService, Piece, PieceMedia, PiecesService } from '../api';
 import { PlayAlong } from '../shared/play-along';
+import { Band } from '../shared/band';
 import { fileUrl } from '../shared/urls';
 import {
   Action, actionForKey, alignToView, bindKey, DEFAULT_KEYS, DisplayMode, halfPageApplies, keyLabel, Layout,
@@ -66,6 +67,7 @@ export class SheetViewer {
   readonly removeKeyLabel = (key: string) => $localize`Taste ${keyLabel(key)}:key: entfernen`;
   private readonly api = inject(PiecesService);
   private readonly mediaApi = inject(MediaService);
+  readonly band = inject(Band);
   private readonly router = inject(Router);
   readonly settings = inject(ViewerSettings);
   readonly prefs = inject(Preferences);
@@ -197,7 +199,26 @@ export class SheetViewer {
     });
     effect(() => observer.observe(this.stage().nativeElement));
 
+    // band mode (#35): the leader's page goes to the followers and phones turn it; followers go along
+    effect(() => {
+      const p = this.piece();
+      const page = this.visible()[0];
+      if (this.band.role() !== 'leader' || !p || this.loading() || page === undefined || p.id !== this.id()) return;
+      untracked(() => this.band.publish({ pieceId: p.id, title: p.title, kind: 'SHEET', page }));
+    });
+    const turns = this.band.turns.subscribe((d) => this.turnPage(d));
+    effect(() => {
+      const t = this.band.target();
+      const p = this.piece();
+      const count = this.pageCount();
+      if (this.band.role() !== 'follower' || !t || !p || t.pieceId !== p.id || this.loading() || !count) return;
+      untracked(() => {
+        if (!this.visible().includes(t.page)) this.goTo(Math.min(t.page, count - 1));
+      });
+    });
+
     inject(DestroyRef).onDestroy(() => {
+      turns.unsubscribe();
       if (this.pieceViewId) this.store.flush(this.pieceViewId);
       observer.disconnect();
       clearTimeout(this.menuTimer);

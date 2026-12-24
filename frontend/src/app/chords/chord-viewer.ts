@@ -7,6 +7,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { MatDialog } from '@angular/material/dialog';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { forkJoin, from } from 'rxjs';
 import { ChordSheetsService, Piece, PiecesService, Tuning } from '../api';
@@ -52,6 +53,7 @@ export class ChordViewer {
   private readonly sheetsApi = inject(ChordSheetsService);
   private readonly router = inject(Router);
   private readonly snack = inject(MatSnackBar);
+  private readonly dialog = inject(MatDialog);
   private readonly store = inject(PieceViewStore);
   readonly prefs = inject(Preferences);
   private readonly viewerSettings = inject(ViewerSettings);
@@ -196,6 +198,11 @@ export class ChordViewer {
         this.snack.open($localize`Stimmung konnte nicht gespeichert werden`, 'OK', { duration: 5000 });
       },
     });
+  }
+
+  async openTuner(): Promise<void> {
+    const { TunerDialog } = await import('../shared/tuner');
+    this.dialog.open(TunerDialog, { data: { tuning: this.tuning() }, autoFocus: false });
   }
 
   toggleLeftHanded(): void {

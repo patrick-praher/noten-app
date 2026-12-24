@@ -105,9 +105,12 @@ export function transposeChord(text: string, steps: number, key?: string | null,
   return root + c.quality + bass;
 }
 
-/** Open-position chord shapes a beginner can play without barré. */
+/**
+ * Open-position chord shapes a beginner can play without a full barré.
+ * F counts as open: most players use the small F (xx3211) instead of the barré.
+ */
 const OPEN_SHAPES = new Set([
-  'C', 'A', 'G', 'E', 'D', 'Am', 'Em', 'Dm',
+  'C', 'A', 'G', 'E', 'D', 'F', 'Am', 'Em', 'Dm',
   'C7', 'A7', 'G7', 'E7', 'D7', 'B7', 'Am7', 'Em7', 'Dm7', 'Cmaj7', 'Amaj7', 'Dmaj7', 'Fmaj7', 'Gmaj7',
   'Asus2', 'Asus4', 'Dsus2', 'Dsus4', 'Esus4', 'Cadd9', 'Gsus4', 'A7sus4', 'E7sus4',
 ]);

@@ -90,13 +90,19 @@ describe('transposeChord', () => {
 describe('capo', () => {
   it('counts open shapes with capo', () => {
     // Bb Eb F Gm with capo 3 are G C D Em
-    expect(openShapeRatio(['Bb', 'Eb', 'F', 'Gm'], 0)).toBe(0);
+    expect(openShapeRatio(['Bb', 'Eb', 'F', 'Gm'], 0)).toBe(0.25); // F counts as an open shape
     expect(openShapeRatio(['Bb', 'Eb', 'F', 'Gm'], 3)).toBe(1);
   });
 
   it('suggests a capo for barré-heavy songs', () => {
     expect(suggestCapo(['Bb', 'Eb', 'F', 'Gm', 'Bb'])).toBe(3); // G C D Em – capo 1 (A D E F#m) has a barré
-    expect(suggestCapo(['F#', 'B', 'C#', 'D#m'])).toBe(4);       // D G A Bm: 3 of 4 open, the lowest fret with that
+    expect(suggestCapo(['F#', 'B', 'C#', 'D#m'])).toBe(6);       // C F G Am: all open now that F counts
+    expect(suggestCapo(['Ab', 'Db', 'Eb', 'Fm'])).toBe(1);       // G C D Em
+  });
+
+  it('counts F as an open shape', () => {
+    expect(suggestCapo(['C', 'F', 'G', 'Am'])).toBeNull();
+    expect(openShapeRatio(['F', 'C', 'G'], 0)).toBe(1);
   });
 
   it('does not suggest a capo for open songs', () => {

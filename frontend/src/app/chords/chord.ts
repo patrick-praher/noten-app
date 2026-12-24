@@ -145,3 +145,18 @@ export function suggestCapo(chords: string[]): number | null {
   }
   return best !== null && bestRatio >= 0.75 && bestRatio - base >= 0.2 ? best : null;
 }
+
+/**
+ * A simple chord for beginners (#26): the triad of a chord, without extensions, suspensions and
+ * bass note. Cmaj9 → C, Am7 → Am, D7sus4 → D, G/B → G, Bm7b5 → Bdim. Not a chord: unchanged.
+ */
+export function simplifyChord(text: string): string {
+  const chord = parseChord(text);
+  if (!chord) return text;
+  const q = chord.quality.replace(/[()\s]/g, '');
+  let triad = '';
+  if (/^(dim|°|o(?![a-z])|ø|m7b5|m7-5|mi7b5|min7b5)/.test(q)) triad = 'dim';
+  else if (/^(aug|\+(?!\d)|\+$)/.test(q)) triad = 'aug';
+  else if (/^(m(?!aj)|min|mi(?!n)|-)/.test(q)) triad = 'm';
+  return chord.root + triad;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isChord, keyOf, openShapeRatio, parseChord, spellingOfKey, suggestCapo, transposeChord, transposeKey } from './chord';
+import { isChord, keyOf, openShapeRatio, parseChord, simplifyChord, spellingOfKey, suggestCapo, transposeChord, transposeKey } from './chord';
 
 describe('parseChord', () => {
   it.each([
@@ -102,5 +102,21 @@ describe('capo', () => {
   it('does not suggest a capo for open songs', () => {
     expect(suggestCapo(['G', 'D', 'Em', 'C'])).toBeNull();
     expect(suggestCapo([])).toBeNull();
+  });
+});
+
+describe('simplifyChord', () => {
+  it('keeps the triad of a chord', () => {
+    const cases: Record<string, string> = {
+      Cmaj9: 'C', Cmaj7: 'C', CM7: 'C', 'CΔ7': 'C', Am7: 'Am', 'A-7': 'Am', Amin9: 'Am', D7sus4: 'D', Dsus2: 'D', 'G/B': 'G',
+      'D/F#': 'D', 'Am7/G': 'Am', Cadd9: 'C', G6: 'G', E7: 'E', 'E7#9': 'E', A13: 'A', G5: 'G', 'F#m7b5': 'F#dim', 'Bø7': 'Bdim',
+      Cdim7: 'Cdim', 'C°': 'Cdim', Caug: 'Caug', 'C+': 'Caug', 'Bbm(maj7)': 'Bbm', Ebmaj7: 'Eb', C: 'C', Am: 'Am',
+    };
+    for (const [from, to] of Object.entries(cases)) expect(simplifyChord(from), from).toBe(to);
+  });
+
+  it('leaves what is not a chord', () => {
+    expect(simplifyChord('N.C.')).toBe('N.C.');
+    expect(simplifyChord('x2')).toBe('x2');
   });
 });

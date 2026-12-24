@@ -41,6 +41,8 @@ public class PieceSettingsEntity extends PanacheEntityBase {
     @Column(name = "half_page")
     public Boolean halfPage;
 
+    public Boolean simplify;
+
     /** all four or none */
     @Column(name = "crop_top")
     public Float cropTop;

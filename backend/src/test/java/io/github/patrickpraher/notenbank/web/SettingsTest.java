@@ -24,16 +24,17 @@ class SettingsTest {
         given().get("/api/v1/pieces/" + id + "/settings").then().statusCode(200)
                 .body("transpose", nullValue()).body("updatedAt", nullValue());
 
-        given().contentType(ContentType.JSON).body(Map.of("transpose", -2, "capo", 3, "accidentals", "flat",
-                        "strum", "", "lastPage", 4, "displayMode", "double", "fontSize", 1.5, "scrollDuration", 210, "halfPage", true,
-                        "crop", Map.of("top", 0.05, "right", 0.1, "bottom", 0, "left", 0.1)))
+        given().contentType(ContentType.JSON).body(Map.ofEntries(Map.entry("transpose", -2), Map.entry("capo", 3),
+                        Map.entry("accidentals", "flat"), Map.entry("strum", ""), Map.entry("lastPage", 4), Map.entry("displayMode", "double"),
+                        Map.entry("fontSize", 1.5), Map.entry("scrollDuration", 210), Map.entry("halfPage", true), Map.entry("simplify", true),
+                        Map.entry("crop", Map.of("top", 0.05, "right", 0.1, "bottom", 0, "left", 0.1))))
                 .put("/api/v1/pieces/" + id + "/settings").then().statusCode(200)
                 .body("updatedAt", notNullValue());
         given().get("/api/v1/pieces/" + id + "/settings").then()
                 .body("transpose", is(-2)).body("capo", is(3)).body("accidentals", is("flat"))
                 .body("strum", is("")).body("lastPage", is(4)).body("displayMode", is("double"))
                 .body("fontSize", is(1.5f))
-                .body("scrollDuration", is(210)).body("halfPage", is(true))
+                .body("scrollDuration", is(210)).body("halfPage", is(true)).body("simplify", is(true))
                 .body("crop.top", is(0.05f)).body("crop.right", is(0.1f)).body("crop.bottom", is(0f));
 
         // PUT replaces: what is missing goes back to the default

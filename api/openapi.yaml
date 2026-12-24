@@ -1131,6 +1131,7 @@ components:
         fontSize: { type: number, format: float, minimum: 0.5, maximum: 4, description: Chord sheet text size in rem }
         scrollDuration: { type: integer, format: int32, minimum: 10, maximum: 3600, description: 'Auto-scroll: seconds from top to bottom' }
         halfPage: { type: boolean, description: 'Half-page turns: the top half of the next page comes first' }
+        simplify: { type: boolean, description: 'Chord sheets: simple chords for beginners (Cmaj9 → C, Am7 → Am)' }
         crop: { $ref: '#/components/schemas/Crop' }
         bookmarks:
           type: array
@@ -1351,7 +1352,7 @@ components:
     SuggestionSource:
       type: string
       description: Where a suggestion was found
-      enum: [PDF_INFO, FILENAME, TEXT_LAYER, CHORDPRO]
+      enum: [PDF_INFO, FILENAME, TEXT_LAYER, CHORDPRO, CHORD_ANALYSIS]
 
     MetadataSuggestion:
       type: object

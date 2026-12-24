@@ -58,6 +58,8 @@ export interface PieceView {
   scrollDuration: number | null;
   /** half-page turns (one-page view) */
   halfPage: boolean;
+  /** chord sheets: simple chords (#26) */
+  simplify: boolean;
   crop: Crop | null;
   bookmarks: Bookmark[];
   /** jump marks (#21) */
@@ -66,7 +68,7 @@ export interface PieceView {
 
 export const DEFAULT_PIECE_VIEW: PieceView = {
   transpose: 0, capo: null, accidentals: 'auto', strum: null, lastPage: 0, displayMode: null, fontSize: null,
-  scrollDuration: null, halfPage: false, crop: null, bookmarks: [], links: [],
+  scrollDuration: null, halfPage: false, simplify: false, crop: null, bookmarks: [], links: [],
 };
 
 // ---- conversion (the API leaves out what is default) ---------------------------------------
@@ -108,6 +110,7 @@ export function pieceViewFromApi(s: PieceSettings): PieceView {
     fontSize: s.fontSize ?? null,
     scrollDuration: s.scrollDuration ?? null,
     halfPage: s.halfPage ?? false,
+    simplify: s.simplify ?? false,
     crop: s.crop ?? null,
     bookmarks: s.bookmarks ?? [],
     links: s.links ?? [],
@@ -125,6 +128,7 @@ export function pieceViewToApi(v: PieceView): PieceSettings {
     fontSize: v.fontSize ?? undefined,
     scrollDuration: v.scrollDuration ?? undefined,
     halfPage: v.halfPage || undefined,
+    simplify: v.simplify || undefined,
     crop: v.crop && (v.crop.top || v.crop.right || v.crop.bottom || v.crop.left) ? v.crop : undefined,
     bookmarks: v.bookmarks.length ? v.bookmarks : undefined,
     links: v.links.length ? v.links : undefined,

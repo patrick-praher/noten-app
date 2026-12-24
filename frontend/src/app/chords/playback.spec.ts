@@ -20,6 +20,14 @@ describe('playback', () => {
     expect(p.soundingKey).toBe('Bb');
   });
 
+  it('simplifies after transposing (#26)', () => {
+    const jazzy = parseChordPro('[Cmaj9]One [Am7/G]two [D7sus4]three');
+    const p = playback(jazzy, undefined, 2, null, 'auto', true);
+    expect(chordsOfResult(p)).toEqual(['D', 'Bm', 'E']);
+    expect(p.guitarChords).toEqual(['D', 'Bm', 'E']);
+    expect(p.pianoChords).toEqual(['D', 'Bm', 'E']);
+  });
+
   it('shows shapes for the player\'s capo', () => {
     const p = playback(song, undefined, 3, 3, 'auto');
     expect(chordsOfResult(p)).toEqual(['G', 'D/F#', 'Em', 'C']);

@@ -38,6 +38,8 @@ tags:
       and defaults for all pieces. Pedal key bindings stay on the device.
   - name: Annotations
     description: Drawings on sheet pages per user and piece (pen, highlighter, text, stamps) in layers.
+  - name: Library
+    description: Backup of the whole library as a ZIP file, and importing such a file.
   - name: Collections
     description: Saved library searches (smart collections) of a user
   - name: Setlists
@@ -412,6 +414,63 @@ paths:
               schema: { $ref: '#/components/schemas/AnnotationPage' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
+
+  /library/export:
+    get:
+      tags: [Library]
+      operationId: exportLibrary
+      summary: The user's whole library as a ZIP file (sheets, metadata, chord texts, settings, annotations, setlists, collections)
+      description: |
+        The ZIP contains `notenbank-export.json` (schema LibraryExport) and every sheet file once
+        as `files/<sha256>`. The format is versioned; importing accepts version 1.
+      responses:
+        '200':
+          description: ZIP file
+          headers:
+            Content-Disposition: { schema: { type: string }, description: 'attachment; filename="notenbank-<date>.zip"' }
+          content:
+            application/zip:
+              schema: { type: string, format: binary }
+
+  /library/manifest:
+    get:
+      tags: [Library]
+      operationId: getLibraryManifest
+      summary: Only the manifest of an export (notenbank-export.json, without the sheet files)
+      responses:
+        '200':
+          description: Manifest
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LibraryExport' }
+
+  /library/import:
+    post:
+      tags: [Library]
+      operationId: importLibrary
+      summary: Add the content of an export ZIP to the user's library
+      description: |
+        Pieces get new ids; setlists and settings follow them. A piece whose first file (or, for a
+        chord sheet, title and text) is already in the library is skipped and its setlist
+        entries point to the existing piece. Setlists and collections with the same name and
+        content are skipped too, preferences are only taken when none are saved yet.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200':
+          description: What was added
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LibraryImportResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '413': { $ref: '#/components/responses/BadRequest' }
 
   /me/preferences:
     get:
@@ -1239,6 +1298,89 @@ components:
     AnnotationKind:
       type: string
       enum: [PEN, HIGHLIGHTER, TEXT, STAMP]
+
+    LibraryExport:
+      description: |
+        `notenbank-export.json`, the manifest of a library export (format version 1). Ids are
+        those of the exporting library and only link the parts of the file to each other.
+      type: object
+      required: [format, version, exportedAt, pieces, setlists, collections]
+      properties:
+        format: { type: string, enum: [notenbank-library] }
+        version: { type: integer, format: int32, minimum: 1, maximum: 1 }
+        exportedAt: { type: string, format: date-time }
+        pieces:
+          type: array
+          items: { $ref: '#/components/schemas/ExportedPiece' }
+        setlists:
+          type: array
+          items: { $ref: '#/components/schemas/ExportedSetlist' }
+        collections:
+          type: array
+          items: { $ref: '#/components/schemas/CollectionInput' }
+        preferences: { $ref: '#/components/schemas/UserPreferences' }
+
+    ExportedPiece:
+      allOf:
+        - $ref: '#/components/schemas/PieceInput'
+        - type: object
+          required: [id, files]
+          properties:
+            id: { type: string, format: uuid }
+            favourite: { type: boolean }
+            lastPlayedAt: { type: string, format: date-time }
+            files:
+              type: array
+              items: { $ref: '#/components/schemas/ExportedFile' }
+            chordSheet: { $ref: '#/components/schemas/ExportedChordSheet' }
+            settings: { $ref: '#/components/schemas/PieceSettings' }
+            annotations: { $ref: '#/components/schemas/Annotations' }
+
+    ExportedFile:
+      description: A sheet file; its content is `files/<sha256>` in the ZIP.
+      type: object
+      required: [sha256, filename, mimeType]
+      properties:
+        sha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        filename: { type: string, minLength: 1, maxLength: 500 }
+        mimeType: { type: string, enum: [application/pdf, image/png, image/jpeg] }
+        firstPage: { type: integer, format: int32, minimum: 1 }
+        lastPage: { type: integer, format: int32, minimum: 1 }
+
+    ExportedChordSheet:
+      type: object
+      required: [source]
+      properties:
+        source: { type: string, minLength: 1, maxLength: 200000 }
+        tuning: { $ref: '#/components/schemas/Tuning' }
+
+    ExportedSetlist:
+      type: object
+      required: [name, entries]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        date: { type: string, format: date }
+        entries:
+          type: array
+          items:
+            type: object
+            required: [pieceId]
+            properties:
+              pieceId: { type: string, format: uuid, description: Id of a piece in this file }
+              notes: { type: string, maxLength: 500 }
+
+    LibraryImportResult:
+      type: object
+      required: [pieces, skippedPieces, setlists, collections, warnings]
+      properties:
+        pieces: { type: integer, format: int32, description: Pieces added }
+        skippedPieces: { type: integer, format: int32, description: Pieces already in the library }
+        setlists: { type: integer, format: int32 }
+        collections: { type: integer, format: int32 }
+        preferences: { type: boolean, description: Preferences were taken over }
+        warnings:
+          type: array
+          items: { type: string }
 
     Crop:
       description: Margins cut off every page of a piece, as parts of the page width/height

@@ -27,14 +27,19 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/** Setlists of the current user. Pieces in a setlist must be the user's own. */
+/**
+ * Setlists of the current user and those shared with them (#34). Pieces in a setlist must be
+ * ones the user can see; everyone the setlist is shared with can then see them too.
+ */
 @ApplicationScoped
 public class SetlistService {
 
     private final CurrentUser user;
+    private final Access access;
 
-    public SetlistService(CurrentUser user) {
+    public SetlistService(CurrentUser user, Access access) {
         this.user = user;
+        this.access = access;
     }
 
     /** Coming dates first (soonest first), then undated ones by name, then past dates (latest first). */
@@ -48,12 +53,11 @@ public class SetlistService {
                     return a.date.isBefore(today) ? b.date.compareTo(a.date) : a.date.compareTo(b.date);
                 })
                 .thenComparing(s -> s.name.toLowerCase());
-        return SetlistEntity.listByOwner(user.id()).stream().sorted(order).map(SetlistService::toSummary).toList();
+        return access.setlists().stream().sorted(order).map(this::toSummary).toList();
     }
 
     public SetlistEntity get(UUID id) {
-        return SetlistEntity.findByIdAndOwner(id, user.id())
-                .orElseThrow(() -> new NotFoundException("Setlist " + id + " not found"));
+        return access.readableSetlist(id);
     }
 
     @Transactional
@@ -74,7 +78,7 @@ public class SetlistService {
 
     @Transactional
     public Setlist update(UUID id, long expectedVersion, SetlistInput input) {
-        SetlistEntity s = get(id);
+        SetlistEntity s = access.editableSetlist(id);
         if (s.version != expectedVersion) {
             throw new OptimisticLockException("Setlist was changed in the meantime (version "
                     + s.version + ", you sent " + expectedVersion + ")");
@@ -89,8 +93,8 @@ public class SetlistService {
 
     @Transactional
     public Setlist append(UUID id, List<UUID> pieceIds) {
-        SetlistEntity s = get(id);
-        Map<UUID, PieceEntity> pieces = ownPieces(pieceIds);
+        SetlistEntity s = access.editableSetlist(id);
+        Map<UUID, PieceEntity> pieces = ownPieces(pieceIds, s);
         for (UUID pieceId : pieceIds) {
             s.entries.add(newEntry(s, pieces.get(pieceId), null));
         }
@@ -102,12 +106,12 @@ public class SetlistService {
 
     @Transactional
     public void delete(UUID id) {
-        get(id).delete();
+        access.ownedSetlist(id).delete();
     }
 
     /** Entries sent with an id of this setlist keep their identity; all others are new. */
     private void replaceEntries(SetlistEntity s, List<SetlistEntryInput> inputs) {
-        Map<UUID, PieceEntity> pieces = ownPieces(inputs.stream().map(SetlistEntryInput::getPieceId).toList());
+        Map<UUID, PieceEntity> pieces = ownPieces(inputs.stream().map(SetlistEntryInput::getPieceId).toList(), s);
         Map<UUID, SetlistEntryEntity> existing = s.entries.stream()
                 .collect(Collectors.toMap(e -> e.id, Function.identity()));
         Set<UUID> reused = new HashSet<>();
@@ -132,31 +136,41 @@ public class SetlistService {
         return e;
     }
 
-    /** All pieces by id, or 404 when one is missing or someone else's: then nothing changes. */
-    private Map<UUID, PieceEntity> ownPieces(Collection<UUID> ids) {
+    /**
+     * All pieces by id, or 404 when one is missing or not visible to the user: then nothing
+     * changes. Pieces already in the setlist stay allowed (someone it is shared with may reorder
+     * pieces they only see through it).
+     */
+    private Map<UUID, PieceEntity> ownPieces(Collection<UUID> ids, SetlistEntity setlist) {
         Set<UUID> distinct = new HashSet<>(ids);
         if (distinct.isEmpty()) return Map.of();
         Map<UUID, PieceEntity> found = new HashMap<>();
-        PieceEntity.<PieceEntity>list("id in ?1 and owner = ?2", distinct, user.id()).forEach(p -> found.put(p.id, p));
-        if (found.size() != distinct.size()) {
-            throw new NotFoundException("Piece not found");
+        if (setlist != null) {
+            setlist.entries.stream().map(e -> e.piece).filter(p -> distinct.contains(p.id)).forEach(p -> found.put(p.id, p));
+        }
+        for (UUID id : distinct) {
+            if (!found.containsKey(id)) found.put(id, access.readable(id));
         }
         return found;
     }
 
-    static SetlistSummary toSummary(SetlistEntity s) {
+    SetlistSummary toSummary(SetlistEntity s) {
         return new SetlistSummary()
                 .id(s.id).name(s.name).date(s.date).entryCount(s.entries.size()).version(s.version)
-                .updatedAt(s.updatedAt.atOffset(ZoneOffset.UTC));
+                .updatedAt(s.updatedAt.atOffset(ZoneOffset.UTC))
+                .access(access.api(s)).ownerName(access.ownerName(s)).shared(access.shared(s));
     }
 
-    static Setlist toApi(SetlistEntity s) {
+    Setlist toApi(SetlistEntity s) {
+        List<SetlistEntry> entries = s.entries.stream()
+                .map(e -> new SetlistEntry().id(e.id).piece(PieceMapper.toSummary(e.piece)).notes(e.notes))
+                .toList();
+        access.decorate(entries.stream().map(SetlistEntry::getPiece).toList());
         return new Setlist()
                 .id(s.id).name(s.name).date(s.date).version(s.version)
                 .updatedAt(s.updatedAt.atOffset(ZoneOffset.UTC))
-                .entries(s.entries.stream()
-                        .map(e -> new SetlistEntry().id(e.id).piece(PieceMapper.toSummary(e.piece)).notes(e.notes))
-                        .toList());
+                .access(access.api(s)).ownerName(access.ownerName(s)).shared(access.shared(s))
+                .entries(entries);
     }
 
     private static String blankToNull(String s) {

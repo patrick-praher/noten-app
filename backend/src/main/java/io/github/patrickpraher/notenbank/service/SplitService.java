@@ -105,7 +105,7 @@ public class SplitService {
 
     @Transactional
     public List<PieceSummary> split(UUID pieceId, UUID fileId, SplitRequest request) {
-        PieceEntity source = pieces.get(pieceId);
+        PieceEntity source = pieces.owned(pieceId); // the parts become the user's own pieces
         SheetFileEntity file = file(source, fileId);
         int from = file.fromPage();
         int to = file.toPage();
@@ -159,7 +159,7 @@ public class SplitService {
             PieceMediaEntity.update("pieceId = ?1 where pieceId = ?2", created.get(0).id, source.id);
             source.delete();
         }
-        return created.stream().map(PieceMapper::toSummary).toList();
+        return created.stream().map(PieceMapper::toSummary).toList(); // own pieces: no access to add
     }
 
     private record Range(String key, int from, int to) {

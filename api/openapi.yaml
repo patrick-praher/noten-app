@@ -38,6 +38,11 @@ tags:
       and defaults for all pieces. Pedal key bindings stay on the device.
   - name: Annotations
     description: Drawings on sheet pages per user and piece (pen, highlighter, text, stamps) in layers.
+  - name: Sharing
+    description: |
+      Pieces, setlists or the whole library shared with other users (#34), to view or to edit.
+      Users can be picked once they have logged in. Annotations, view settings, favourites and
+      "last played" stay per user; only the owner deletes or shares.
   - name: Band
     description: |
       Band mode (#35): a leader's piece and page are followed live by other tablets, and a phone
@@ -77,6 +82,7 @@ paths:
         - { name: yearTo, in: query, schema: { type: integer, format: int32 } }
         - { name: favourite, in: query, description: Only favourites, schema: { type: boolean } }
         - { name: played, in: query, description: Only pieces that were played at least once, schema: { type: boolean } }
+        - { name: shared, in: query, description: 'true: only pieces others share with the user, false: only the own ones; missing: both', schema: { type: boolean } }
         - name: sort
           in: query
           schema: { $ref: '#/components/schemas/PieceSort' }
@@ -166,13 +172,16 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Piece' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
     delete:
       tags: [Pieces]
       operationId: deletePiece
+      summary: Delete the piece (only its owner)
       responses:
         '204': { description: Deleted }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
   /pieces/{pieceId}/favourite:
@@ -759,14 +768,16 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Setlist' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
     delete:
       tags: [Setlists]
       operationId: deleteSetlist
-      summary: Delete the setlist (the pieces stay)
+      summary: Delete the setlist (the pieces stay; only its owner)
       responses:
         '204': { description: Deleted }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
   /setlists/{setlistId}/entries:
@@ -789,7 +800,119 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Setlist' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+
+  /setlists/{setlistId}/shares:
+    parameters:
+      - $ref: '#/components/parameters/SetlistId'
+    get:
+      tags: [Sharing]
+      operationId: getSetlistShares
+      summary: Who the setlist is shared with (only its owner)
+      responses:
+        '200':
+          description: Users and their permission
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ShareGrant' } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Sharing]
+      operationId: saveSetlistShares
+      summary: Replace who the setlist is shared with
+      description: |
+        Its pieces can be viewed by everyone the setlist is shared with; EDIT lets them change the
+        setlist (name, date, order, add pieces they can see).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: array, maxItems: 200, items: { $ref: '#/components/schemas/ShareGrant' } }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ShareGrant' } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /pieces/{pieceId}/shares:
+    parameters:
+      - $ref: '#/components/parameters/PieceId'
+    get:
+      tags: [Sharing]
+      operationId: getPieceShares
+      summary: Who the piece is shared with directly (only its owner)
+      responses:
+        '200':
+          description: Users and their permission
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ShareGrant' } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Sharing]
+      operationId: savePieceShares
+      summary: Replace who the piece is shared with
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: array, maxItems: 200, items: { $ref: '#/components/schemas/ShareGrant' } }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ShareGrant' } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /shares/library:
+    get:
+      tags: [Sharing]
+      operationId: getLibraryShares
+      summary: Who the user's whole library is shared with
+      responses:
+        '200':
+          description: Users and their permission
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ShareGrant' } }
+    put:
+      tags: [Sharing]
+      operationId: saveLibraryShares
+      summary: Replace who the whole library (all pieces, also future ones) is shared with
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: array, maxItems: 200, items: { $ref: '#/components/schemas/ShareGrant' } }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ShareGrant' } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /users:
+    get:
+      tags: [Sharing]
+      operationId: listUsers
+      summary: Other users to share with (everyone who has logged in), by name
+      responses:
+        '200':
+          description: Users
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/UserRef' } }
 
   /jobs/{jobId}:
     parameters:
@@ -1133,6 +1256,11 @@ components:
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: Shared with the user, but not for this (only viewing, or only the owner may)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
     Upstream:
       description: An outside service (MusicBrainz) did not answer or is switched off
       content:
@@ -1208,7 +1336,10 @@ components:
             createdAt: { type: string, format: date-time }
             updatedAt: { type: string, format: date-time }
             lastPlayedAt: { type: string, format: date-time }
-            favourite: { type: boolean }
+            favourite: { type: boolean, description: Per user }
+            access: { $ref: '#/components/schemas/Access' }
+            ownerName: { type: string, readOnly: true, description: Who shares it with the user; empty for the own }
+            shared: { type: boolean, readOnly: true, description: 'Own piece: shared with someone (directly, its setlist or the whole library)' }
             musicBrainzId: { type: string, format: uuid, readOnly: true, description: The MusicBrainz recording the metadata was taken from (#24) }
 
     PieceSummary:
@@ -1231,6 +1362,9 @@ components:
           format: uuid
         favourite: { type: boolean }
         lastPlayedAt: { type: string, format: date-time }
+        access: { $ref: '#/components/schemas/Access' }
+        ownerName: { type: string, readOnly: true, description: Who shares it with the user; empty for the own }
+        shared: { type: boolean, readOnly: true, description: 'Own piece: shared with someone (directly, its setlist or the whole library)' }
 
     PiecePage:
       type: object
@@ -1706,6 +1840,9 @@ components:
         entryCount: { type: integer, format: int32 }
         version: { type: integer, format: int64 }
         updatedAt: { type: string, format: date-time }
+        access: { $ref: '#/components/schemas/Access' }
+        ownerName: { type: string, readOnly: true, description: Who shares it with the user; empty for the own }
+        shared: { type: boolean, readOnly: true, description: Own setlist shared with someone }
 
     Setlist:
       type: object
@@ -1716,9 +1853,37 @@ components:
         date: { type: string, format: date }
         version: { type: integer, format: int64 }
         updatedAt: { type: string, format: date-time }
+        access: { $ref: '#/components/schemas/Access' }
+        ownerName: { type: string, readOnly: true, description: Who shares it with the user; empty for the own }
+        shared: { type: boolean, readOnly: true, description: Own setlist shared with someone }
         entries:
           type: array
           items: { $ref: '#/components/schemas/SetlistEntry' }
+
+    Access:
+      type: string
+      readOnly: true
+      description: 'What the user may do: OWNER everything, EDIT change it (not delete or share), VIEW only look'
+      enum: [OWNER, EDIT, VIEW]
+
+    SharePermission:
+      type: string
+      enum: [VIEW, EDIT]
+
+    ShareGrant:
+      type: object
+      required: [userId, permission]
+      properties:
+        userId: { type: string, minLength: 1, maxLength: 255 }
+        name: { type: string, readOnly: true }
+        permission: { $ref: '#/components/schemas/SharePermission' }
+
+    UserRef:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string }
+        name: { type: string }
 
     SetlistEntry:
       type: object

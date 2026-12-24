@@ -56,10 +56,10 @@ public class MusicBrainzService {
     }
 
     public List<MetadataSuggestion> use(UUID pieceId, UUID recordingId) {
-        QuarkusTransaction.joiningExisting().run(() -> pieces.get(pieceId)); // 404 before asking MusicBrainz
+        QuarkusTransaction.joiningExisting().run(() -> pieces.editable(pieceId)); // 404/403 before asking MusicBrainz
         Details d = client.details(recordingId);
         return QuarkusTransaction.requiringNew().call(() -> {
-            PieceEntity piece = pieces.get(pieceId);
+            PieceEntity piece = pieces.editable(pieceId);
             MetadataService.store(piece, candidates(d));
             // a bulk update leaves the version alone: the form open in the editor can still be saved
             PieceEntity.update("musicBrainzId = ?1 where id = ?2", recordingId, pieceId);

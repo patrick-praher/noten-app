@@ -22,3 +22,4 @@
 .turn { position: absolute; right: 8px; bottom: 8px; display: flex; flex-direction: column; gap: 4px;
         button { background: var(--mat-sys-surface-container-high); } }
 button.on { color: var(--mat-sys-primary); }
+app-metronome-panel { right: 72px; bottom: 8px; }

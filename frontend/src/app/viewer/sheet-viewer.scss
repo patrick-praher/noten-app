@@ -54,3 +54,7 @@
 .keys { display: flex; flex-wrap: wrap; gap: 4px; }
 .key { min-width: 48px; padding: 0 8px; mat-icon { font-size: 16px; width: 16px; height: 16px; } }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+
+.bar .on { --mat-icon-button-icon-color: var(--mat-sys-inverse-primary); }
+app-metronome-indicator.raised { bottom: 72px; }
+app-metronome-panel { bottom: 80px; }

@@ -91,6 +91,7 @@ public class SettingsService {
         e.diagrams = in.getDiagrams() == null ? null : in.getDiagrams().value();
         e.largeDiagrams = in.getLargeDiagrams();
         e.nightMode = in.getNightMode();
+        e.leftHanded = in.getLeftHanded();
         e.updatedAt = Instant.now();
         e.persist();
         return toApi(e);
@@ -119,6 +120,7 @@ public class SettingsService {
                 .diagrams(e.diagrams == null ? null : UserPreferences.DiagramsEnum.fromValue(e.diagrams))
                 .largeDiagrams(e.largeDiagrams)
                 .nightMode(e.nightMode)
+                .leftHanded(e.leftHanded)
                 .updatedAt(e.updatedAt.atOffset(ZoneOffset.UTC));
     }
 

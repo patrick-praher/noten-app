@@ -28,6 +28,9 @@ public class UserPreferencesEntity extends PanacheEntityBase {
 
     @Column(name = "night_mode")
     public Boolean nightMode;
+
+    @Column(name = "left_handed")
+    public Boolean leftHanded;
     @Column(name = "updated_at", nullable = false)
     public Instant updatedAt;
 }

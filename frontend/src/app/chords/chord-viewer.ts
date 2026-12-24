@@ -9,7 +9,8 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { forkJoin, from } from 'rxjs';
-import { ChordSheetsService, Piece, PiecesService } from '../api';
+import { ChordSheetsService, Piece, PiecesService, Tuning } from '../api';
+import { tuningInfo, TUNINGS } from './tunings';
 import { actionForKey } from '../viewer/navigation';
 import { ViewerSettings } from '../viewer/viewer-settings';
 import { Accidentals, suggestCapo } from './chord';
@@ -52,7 +53,7 @@ export class ChordViewer {
   private readonly router = inject(Router);
   private readonly snack = inject(MatSnackBar);
   private readonly store = inject(PieceViewStore);
-  private readonly prefs = inject(Preferences);
+  readonly prefs = inject(Preferences);
   private readonly viewerSettings = inject(ViewerSettings);
 
   /** Route parameter */
@@ -68,6 +69,10 @@ export class ChordViewer {
 
   readonly piece = signal<Piece | undefined>(undefined);
   readonly source = signal<Song | undefined>(undefined);
+  /** tuning the diagrams are drawn for, stored with the song (#27) */
+  readonly tuning = signal<Tuning>(Tuning.STANDARD);
+  readonly tunings = TUNINGS;
+  readonly tuningMenuLabel = computed(() => $localize`Stimmung: ${tuningInfo(this.tuning()).label}:tuning:`);
   /** this user's settings for the piece (server, #16) */
   readonly local = signal<PieceView>(DEFAULT_PIECE_VIEW);
   /** what the template shows: the piece's font size or the default, the rest from the defaults */
@@ -137,6 +142,7 @@ export class ChordViewer {
         this.local.set(view);
         this.piece.set(piece);
         this.piecesApi.recordPlayed({ pieceId: id }).subscribe({ error: () => undefined }); // for "recently played"
+        this.tuning.set(sheet.tuning ?? Tuning.STANDARD);
         const song = parseChordPro(sheet.source);
         this.source.set(song);
         this.autoScroll.stop();
@@ -177,6 +183,23 @@ export class ChordViewer {
   /** Back to the original key and capo; the chosen strumming pattern stays */
   reset(): void {
     this.local.update((s) => ({ ...s, transpose: 0, capo: null, accidentals: 'auto' }));
+  }
+
+  setTuning(tuning: Tuning): void {
+    const id = this.loaded?.id;
+    const before = this.tuning();
+    this.tuning.set(tuning);
+    if (!id) return;
+    this.sheetsApi.setChordSheetTuning({ pieceId: id, setChordSheetTuningRequest: { tuning } }).subscribe({
+      error: () => {
+        this.tuning.set(before);
+        this.snack.open($localize`Stimmung konnte nicht gespeichert werden`, 'OK', { duration: 5000 });
+      },
+    });
+  }
+
+  toggleLeftHanded(): void {
+    this.prefs.update({ leftHanded: !this.prefs.value().leftHanded });
   }
 
   setDiagrams(diagrams: 'off' | Instrument): void {

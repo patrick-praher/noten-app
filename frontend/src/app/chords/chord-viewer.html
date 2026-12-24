@@ -43,11 +43,26 @@
       <button mat-menu-item (click)="setDiagrams('piano')">
         <mat-icon>{{ view().diagrams === 'piano' ? 'check' : 'piano' }}</mat-icon> <ng-container i18n>Klavier</ng-container>
       </button>
+      @if (view().diagrams === 'guitar') {
+        <button mat-menu-item [matMenuTriggerFor]="tuningMenu"><mat-icon>tune</mat-icon> {{ tuningMenuLabel() }}</button>
+        <button mat-menu-item role="menuitemcheckbox" [attr.aria-checked]="prefs.value().leftHanded" (click)="toggleLeftHanded()">
+          <mat-icon>{{ prefs.value().leftHanded ? 'check_box' : 'check_box_outline_blank' }}</mat-icon> <ng-container i18n>Für Linkshänder</ng-container>
+        </button>
+      }
       @if (view().diagrams !== 'off') {
         <button mat-menu-item (click)="toggleLargeDiagrams()">
           <mat-icon>{{ view().largeDiagrams ? 'zoom_out' : 'zoom_in' }}</mat-icon> @if (view().largeDiagrams) { <ng-container i18n>Kleinere Griffbilder</ng-container> } @else { <ng-container i18n>Größere Griffbilder</ng-container> }
         </button>
         <button mat-menu-item (click)="setDiagrams('off')"><mat-icon>visibility_off</mat-icon> <ng-container i18n>Ausblenden</ng-container></button>
+      }
+    </mat-menu>
+
+    <mat-menu #tuningMenu="matMenu">
+      @for (t of tunings; track t.id) {
+        <button mat-menu-item role="menuitemradio" [attr.aria-checked]="tuning() === t.id" (click)="setTuning(t.id)">
+          <mat-icon>{{ tuning() === t.id ? 'radio_button_checked' : 'radio_button_unchecked' }}</mat-icon>
+          {{ t.label }} <small class="tuning-notes">{{ t.notes }}</small>
+        </button>
       }
     </mat-menu>
 
@@ -102,6 +117,7 @@
   @if (view().diagrams !== 'off') {
     <app-chord-panel [instrument]="view().diagrams === 'piano' ? 'piano' : 'guitar'" [guitarChords]="p.guitarChords"
                      [pianoChords]="p.pianoChords" [capo]="p.capo" [large]="view().largeDiagrams"
+                     [tuning]="tuning()" [leftHanded]="prefs.value().leftHanded"
                      [strum]="strum()" [songStrum]="songStrum()" [beats]="beats()" [tempo]="tempo()"
                      (strumChange)="setStrum($event)" />
   }

@@ -1,7 +1,9 @@
 package io.github.patrickpraher.notenbank.service;
 
+import io.github.patrickpraher.notenbank.api.model.Bookmark;
 import io.github.patrickpraher.notenbank.api.model.Crop;
 import io.github.patrickpraher.notenbank.api.model.DisplayMode;
+import io.github.patrickpraher.notenbank.api.model.LinkPoint;
 import io.github.patrickpraher.notenbank.api.model.PieceSettings;
 import io.github.patrickpraher.notenbank.api.model.UserPreferences;
 import io.github.patrickpraher.notenbank.domain.PieceSettingsEntity;
@@ -9,9 +11,14 @@ import io.github.patrickpraher.notenbank.domain.UserPreferencesEntity;
 import io.github.patrickpraher.notenbank.security.CurrentUser;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.UUID;
 
 /** View settings per user and piece, and per-user defaults. Last write wins. */
@@ -20,16 +27,18 @@ public class SettingsService {
 
     private final CurrentUser user;
     private final PieceService pieces;
+    private final ObjectMapper json;
 
-    public SettingsService(CurrentUser user, PieceService pieces) {
+    public SettingsService(CurrentUser user, PieceService pieces, ObjectMapper json) {
         this.user = user;
         this.pieces = pieces;
+        this.json = json.rebuild().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
     }
 
     @Transactional
     public PieceSettings forPiece(UUID pieceId) {
         pieces.get(pieceId); // 404 unless it is the user's piece
-        return PieceSettingsEntity.find(user.id(), pieceId).map(SettingsService::toApi).orElseGet(PieceSettings::new);
+        return PieceSettingsEntity.find(user.id(), pieceId).map(this::toApi).orElseGet(PieceSettings::new);
     }
 
     @Transactional
@@ -55,6 +64,8 @@ public class SettingsService {
         e.cropRight = crop == null ? null : crop.getRight();
         e.cropBottom = crop == null ? null : crop.getBottom();
         e.cropLeft = crop == null ? null : crop.getLeft();
+        e.bookmarks = toJson(in.getBookmarks());
+        e.links = toJson(in.getLinks());
         e.updatedAt = Instant.now();
         e.persist();
         return toApi(e);
@@ -85,7 +96,7 @@ public class SettingsService {
         return toApi(e);
     }
 
-    static PieceSettings toApi(PieceSettingsEntity e) {
+    PieceSettings toApi(PieceSettingsEntity e) {
         return new PieceSettings()
                 .transpose(e.transpose).capo(e.capo)
                 .accidentals(e.accidentals == null ? null : PieceSettings.AccidentalsEnum.fromValue(e.accidentals))
@@ -96,6 +107,8 @@ public class SettingsService {
                 .halfPage(e.halfPage)
                 .crop(e.cropTop == null ? null
                         : new Crop().top(e.cropTop).right(e.cropRight).bottom(e.cropBottom).left(e.cropLeft))
+                .bookmarks(fromJson(e.bookmarks, new TypeReference<List<Bookmark>>() { }))
+                .links(fromJson(e.links, new TypeReference<List<LinkPoint>>() { }))
                 .updatedAt(e.updatedAt.atOffset(ZoneOffset.UTC));
     }
 
@@ -107,5 +120,19 @@ public class SettingsService {
                 .largeDiagrams(e.largeDiagrams)
                 .nightMode(e.nightMode)
                 .updatedAt(e.updatedAt.atOffset(ZoneOffset.UTC));
+    }
+
+    /** Empty lists are not stored: missing means none. */
+    private String toJson(List<?> list) {
+        return list == null || list.isEmpty() ? null : json.writeValueAsString(list);
+    }
+
+    private <T> List<T> fromJson(String value, TypeReference<List<T>> type) {
+        if (value == null) return null;
+        try {
+            return json.readValue(value, type);
+        } catch (JacksonException ex) {
+            return null; // unreadable: as if there were none
+        }
     }
 }

@@ -60,6 +60,24 @@ class SettingsTest {
     }
 
     @Test
+    void bookmarksAndJumpMarks() {
+        String id = piece();
+        Map<String, Object> link = Map.of("page", 2, "x", 0.9, "y", 0.85, "targetPage", 0, "targetY", 0.3, "label", "D.S.");
+        given().contentType(ContentType.JSON).body(Map.of(
+                        "bookmarks", java.util.List.of(Map.of("name", "Trio", "page", 3), Map.of("name", "Coda", "page", 5)),
+                        "links", java.util.List.of(link)))
+                .put("/api/v1/pieces/" + id + "/settings").then().statusCode(200);
+        given().get("/api/v1/pieces/" + id + "/settings").then()
+                .body("bookmarks.name", contains("Trio", "Coda")).body("bookmarks[1].page", is(5))
+                .body("links[0].label", is("D.S.")).body("links[0].targetY", is(0.3f)).body("links[0].page", is(2));
+
+        given().contentType(ContentType.JSON).body(Map.of("links", java.util.List.of(Map.of("page", 0, "x", 2, "y", 0, "targetPage", 0, "targetY", 0))))
+                .put("/api/v1/pieces/" + id + "/settings").then().statusCode(400);
+        given().contentType(ContentType.JSON).body(Map.of("bookmarks", java.util.List.of(Map.of("name", "", "page", 0))))
+                .put("/api/v1/pieces/" + id + "/settings").then().statusCode(400);
+    }
+
+    @Test
     void preferences() {
         given().contentType(ContentType.JSON).body(Map.of("displayMode", "width", "autoFullscreen", false,
                         "chordFontSize", 1.35, "chordColumns", 2, "diagrams", "piano", "largeDiagrams", true, "nightMode", true))

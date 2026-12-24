@@ -58,6 +58,18 @@ test.describe('touch targets', () => {
     expect(await smallTargets(page)).toEqual([]);
   });
 
+  test('bookmarks and jump marks panel', async ({ page }) => {
+    await page.goto(PAGES['sheet']);
+    await ready['sheet'](page);
+    await page.locator('.stage').tap({ position: { x: 400, y: 300 } });
+    await page.getByRole('button', { name: 'Lesezeichen & Sprünge' }).click();
+    await expect(page.getByRole('heading', { name: 'Lesezeichen & Sprünge' })).toBeVisible();
+    expect(await smallTargets(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Sprungmarke setzen' }).click();
+    await expect(page.getByText('Tippe auf die Stelle mit dem Sprungzeichen')).toBeVisible();
+    expect(await smallTargets(page)).toEqual([]);
+  });
+
   test('metronome panel and indicator', async ({ page }) => {
     await page.goto(PAGES['sheet']);
     await ready['sheet'](page);

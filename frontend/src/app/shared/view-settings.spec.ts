@@ -11,7 +11,7 @@ describe('view settings', () => {
     expect(pieceViewToApi(DEFAULT_PIECE_VIEW)).toEqual({
       transpose: undefined, capo: undefined, accidentals: undefined, strum: undefined, lastPage: undefined,
       displayMode: undefined, fontSize: undefined, scrollDuration: undefined,
-      halfPage: undefined, crop: undefined,
+      halfPage: undefined, crop: undefined, bookmarks: undefined, links: undefined,
     });
     const view = { ...DEFAULT_PIECE_VIEW, transpose: -2, capo: 0, strum: '', lastPage: 3, displayMode: 'double' as const };
     const api = pieceViewToApi(view);

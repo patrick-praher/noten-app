@@ -1,5 +1,5 @@
 <mat-toolbar class="toolbar">
-  <a routerLink="/" class="brand"><mat-icon>library_music</mat-icon> Notenbank</a>
+  <a routerLink="/" class="brand" aria-label="Notenbank"><mat-icon>library_music</mat-icon> <span class="brand-name">Notenbank</span></a>
   <nav class="nav">
     <a mat-button routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" i18n>Bibliothek</a>
     <a mat-button routerLink="/setlists" routerLinkActive="active">Setlists</a>
@@ -18,8 +18,8 @@
     <mat-icon>graphic_eq</mat-icon>
   </button>
   @if (auth.user()?.authEnabled) {
-    <button mat-button [matMenuTriggerFor]="menu" class="user">
-      <mat-icon>account_circle</mat-icon> {{ auth.user()?.name }}
+    <button mat-button [matMenuTriggerFor]="menu" class="user" [attr.aria-label]="auth.user()?.name">
+      <mat-icon>account_circle</mat-icon> <span class="user-name">{{ auth.user()?.name }}</span>
     </button>
   } @else {
     <button mat-icon-button [matMenuTriggerFor]="menu" i18n-aria-label aria-label="Einstellungen">

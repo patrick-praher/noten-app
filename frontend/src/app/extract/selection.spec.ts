@@ -1,4 +1,4 @@
-import { allPages, describePages, togglePage } from './selection';
+import { allPages, describePages, markUsed, togglePage } from './selection';
 
 describe('page selection', () => {
   it('marks and unmarks a page without changing the old set', () => {
@@ -18,5 +18,13 @@ describe('page selection', () => {
   it('selects all pages of the file', () => {
     expect([...allPages(3, 6)]).toEqual([3, 4, 5, 6]);
     expect(allPages(5, 4).size).toBe(0);
+  });
+
+  it('remembers which pieces a page went into', () => {
+    const once = markUsed(new Map(), new Set([2, 3]), 'Marsch');
+    const twice = markUsed(once, new Set([3]), 'Walzer');
+    expect(twice.get(2)).toEqual(['Marsch']);
+    expect(twice.get(3)).toEqual(['Marsch', 'Walzer']);
+    expect(once.get(3)).toEqual(['Marsch']);
   });
 });

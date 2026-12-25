@@ -2,6 +2,19 @@
 .head { display: flex; align-items: center; gap: 8px;
   h1 { margin: 0; font-size: 1.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
 .spacer { flex: 1; }
+.break { display: none; }
+/* phones: title on its own row, actions below as icons, saving always reachable at the bottom */
+@media (max-width: 600px) {
+  .page { padding: 4px 12px 96px; }
+  .head { flex-wrap: wrap; gap: 4px; row-gap: 0;
+    h1 { flex: 1 1 0; min-width: 0; font-size: 1.25rem; }
+    .spacer { display: none; }
+    .break { display: block; flex-basis: 100%; height: 0; } }
+  .action { min-width: 48px; padding: 0 12px; .label { display: none; } mat-icon { margin: 0; } }
+  .save { position: fixed; right: 16px; bottom: 16px; z-index: 5; height: 56px; border-radius: 16px;
+          box-shadow: var(--mat-sys-level3); }
+  .save:disabled { display: none; } // appears once there is something to save
+}
 .layout { display: grid; grid-template-columns: 220px 1fr; gap: 24px; margin-top: 16px; }
 @media (max-width: 800px) { .layout { grid-template-columns: 1fr; } }
 .files { display: flex; flex-direction: column; gap: 12px; }

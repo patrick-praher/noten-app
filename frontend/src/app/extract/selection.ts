@@ -21,3 +21,10 @@ export function describePages(selected: ReadonlySet<number>): string {
 export function allPages(first: number, last: number): Set<number> {
   return new Set(Array.from({ length: Math.max(0, last - first + 1) }, (_, i) => first + i));
 }
+
+/** Remembers that the pages went into the piece with this title. */
+export function markUsed(used: ReadonlyMap<number, string[]>, pages: ReadonlySet<number>, title: string): Map<number, string[]> {
+  const next = new Map(used);
+  for (const page of pages) next.set(page, [...(next.get(page) ?? []), title]);
+  return next;
+}

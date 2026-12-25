@@ -30,6 +30,16 @@
   --mat-button-toggle-standard-divider-color: rgba(255, 255, 255, .3);
 }
 .top { top: 0; }
+.tools { display: contents; }
+/* phones: title on the first row, the tools in a row of their own that scrolls sideways */
+@media (max-width: 600px) {
+  .bar.top { flex-wrap: wrap; row-gap: 0; padding: 4px 8px; }
+  .tools { display: flex; align-items: center; gap: 0; flex-basis: 100%; overflow-x: auto; scrollbar-width: none;
+    mask-image: linear-gradient(to right, black calc(100% - 32px), transparent); // there is more to swipe to
+    &::-webkit-scrollbar { display: none; }
+    > * { flex: none; } }
+  .settings { top: 112px; max-height: calc(100% - 136px); }
+}
 .bottom { bottom: 0; }
 .title { flex: 1; min-width: 0; display: flex; flex-direction: column;
   span, small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

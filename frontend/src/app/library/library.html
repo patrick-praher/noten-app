@@ -56,6 +56,12 @@
 
   @let f = facets();
   <div class="filter-row">
+    <button mat-stroked-button type="button" class="filter-toggle" [class.on]="filtersOpen()" [attr.aria-expanded]="filtersOpen()"
+            (click)="filtersOpen.set(!filtersOpen())">
+      <mat-icon>filter_list</mat-icon> <ng-container i18n>Filter</ng-container>
+      @if (fieldFilterCount(); as n) { <span class="filter-count">{{ n }}</span> }
+    </button>
+    <div class="filter-fields" [class.open]="filtersOpen()">
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label i18n>Art</mat-label>
       <mat-select [value]="filters().type" (valueChange)="setFilter('type', $event)">
@@ -110,6 +116,7 @@
         }
       </mat-select>
     </mat-form-field>
+    </div>
 
     @if (activeFilterCount() || query()) {
       <button mat-button (click)="clearFilters()"><mat-icon>filter_alt_off</mat-icon> <ng-container i18n>Zurücksetzen</ng-container></button>
@@ -129,7 +136,7 @@
       <h2 id="recent-heading" i18n>Zuletzt gespielt</h2>
       <div class="recent-row">
         @for (p of recent(); track p.id) {
-          <a class="recent-card" [routerLink]="open(p)">
+          <a class="recent-card" [routerLink]="open(p)" [attr.title]="p.title">
             <div class="recent-thumb">
               @if (thumb(p); as src) {
                 <img [src]="src" alt="" loading="lazy" />

@@ -7,7 +7,14 @@ main { flex: 1; overflow: auto; }
 .menu-info { padding: 8px 16px; color: var(--mat-sys-on-surface-variant); font-size: .85rem; }
 .nav { margin-left: 24px; display: flex; gap: 4px;
   a.active { background: var(--mat-sys-secondary-container); color: var(--mat-sys-on-secondary-container); } }
-@media (max-width: 600px) { .brand span, .nav { margin-left: 8px; } }
+/* phones: the brand and the account shrink to icons, so every control stays on screen */
+@media (max-width: 600px) {
+  .toolbar { padding: 0 4px 0 12px; gap: 0; }
+  .brand-name, .user-name { display: none; }
+  .nav { margin-left: 8px; gap: 0; a { padding: 0 10px; min-width: 0; } }
+  .user { min-width: 48px; padding: 0 12px; mat-icon { margin: 0; } }
+  .offline { padding: 4px 8px; margin-right: 4px; }
+}
 
 .offline { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; padding: 4px 12px; border-radius: 16px;
   background: var(--mat-sys-tertiary-container); color: var(--mat-sys-on-tertiary-container); font: var(--mat-sys-label-large); }

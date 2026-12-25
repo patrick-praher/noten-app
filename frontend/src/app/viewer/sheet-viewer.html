@@ -63,6 +63,7 @@
         <span>{{ piece()?.title }}</span>
         <small>{{ (piece()?.artists ?? []).concat(piece()?.composers ?? []).join(', ') }}</small>
       </div>
+      <div class="tools">
       <mat-button-toggle-group [value]="mode()" (change)="setMode($event.value)"
                                hideSingleSelectionIndicator i18n-aria-label aria-label="Ansicht">
         @for (m of modes; track m.value) {
@@ -106,6 +107,7 @@
       } @else {
         <button mat-icon-button (click)="toggleFullscreen()" i18n-aria-label aria-label="Vollbild beenden" i18n-title title="Vollbild beenden"><mat-icon>fullscreen_exit</mat-icon></button>
       }
+      </div>
     </header>
 
     @if (pageCount() > 1) {

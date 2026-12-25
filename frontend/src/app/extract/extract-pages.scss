@@ -18,6 +18,11 @@
   .check { position: absolute; top: -8px; left: -10px; display: grid; place-items: center; width: 28px; height: 28px;
            border-radius: 14px; background: var(--mat-sys-primary); color: var(--mat-sys-on-primary);
            mat-icon { font-size: 20px; width: 20px; height: 20px; } }
+  &.used:not(.selected) canvas { opacity: 0.55; }
+  .used-label { position: absolute; left: 4px; right: 4px; bottom: 26px; text-align: center; pointer-events: none;
+                overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--mat-sys-label-small);
+                padding: 2px 4px; border-radius: 4px; background: var(--mat-sys-secondary-container);
+                color: var(--mat-sys-on-secondary-container); }
   // 48 px to tap, the visible circle stays small so it covers less of the page
   .magnify { position: absolute; top: 0; right: 0; width: 48px; height: 48px; padding: 8px; border: 0;
              cursor: pointer; background: none; color: var(--mat-sys-on-surface);
@@ -31,6 +36,9 @@
         display: flex; flex-direction: column; gap: 8px;
         .title { width: 100%; } .selection { margin: 4px 0 0; font: var(--mat-sys-body-large); }
         .select-buttons { display: flex; gap: 4px; flex-wrap: wrap; } .create { align-self: flex-start; } }
+.created { h2 { font: var(--mat-sys-title-small); margin: 8px 0 4px; }
+           ul { margin: 0; padding-left: 18px; } li { margin: 2px 0; } small { color: var(--mat-sys-on-surface-variant); } }
+.large-used { margin-left: 8px; font: var(--mat-sys-body-small); color: var(--mat-sys-on-surface-variant); }
 .hint { color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-small); }
 
 .large { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column;
@@ -43,3 +51,16 @@
 @media (max-width: 700px) { .large-page { padding: 8px; } }
 .nav { position: absolute; z-index: 1; width: 56px; height: 56px; background: var(--mat-sys-surface-container-high); box-shadow: var(--mat-sys-level2); }
 .prev { left: 12px; } .next { right: 12px; }
+
+/* phones: a compact panel under the pages – title, selection and the button, the explanation stays on larger screens */
+@media (max-width: 600px) {
+  .head { padding: 4px 8px; h1 { font: var(--mat-sys-title-medium); small { display: block; margin: 0; } } }
+  .pages { padding: 0 8px 8px; }
+  .pages-bar .hint { font-size: .8rem; }
+  .side { max-height: none; padding: 8px 12px 12px; gap: 4px; border-left: 0; border-top: 1px solid var(--mat-sys-outline-variant);
+    .selection { font: var(--mat-sys-body-medium); margin: 0; }
+    .select-buttons button { min-height: 40px; }
+    .create { align-self: stretch; height: 48px; }
+    > .hint { display: none; } }
+  .created { max-height: 76px; overflow: auto; h2 { display: none; } }
+}

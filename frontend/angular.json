@@ -57,9 +57,19 @@
                 "glob": "**/*",
                 "input": "node_modules/pdfjs-dist/iccs",
                 "output": "pdfjs/iccs"
+              },
+              {
+                "glob": "material-symbols-outlined-latin-fill-normal.woff2",
+                "input": "node_modules/@fontsource-variable/material-symbols-outlined/files",
+                "output": "fonts"
               }
             ],
-            "styles": ["src/styles.scss"]
+            "styles": [
+              "@fontsource/roboto/latin-300.css",
+              "@fontsource/roboto/latin-400.css",
+              "@fontsource/roboto/latin-500.css",
+              "src/styles.scss"
+            ]
           },
           "configurations": {
             "production": {

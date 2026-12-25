@@ -11,7 +11,7 @@
       }
     </mat-form-field>
 
-    <input #fileInput type="file" hidden multiple accept="application/pdf,image/png,image/jpeg"
+    <input #fileInput type="file" hidden multiple accept="application/pdf,image/png,image/jpeg,.musicxml,.mxl,.xml,application/vnd.recordare.musicxml+xml,application/vnd.recordare.musicxml"
            (change)="onFilesSelected(fileInput)" />
     <a mat-stroked-button class="paste" routerLink="/chords/new"><mat-icon>queue_music</mat-icon> <ng-container i18n>Akkorde einfügen</ng-container></a>
     <button mat-flat-button class="upload" (click)="fileInput.click()" [disabled]="uploading()">

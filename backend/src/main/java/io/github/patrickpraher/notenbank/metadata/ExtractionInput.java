@@ -14,9 +14,19 @@ import java.util.function.Predicate;
  *                      information (PDF info, XMP) then describes the book, not the piece
  * @param chordPro      ChordPro or tab text of a chord sheet, or null
  * @param knownPerson   whether a name is a person already in the owner's library or a well-known composer
+ * @param musicXml      the MusicXML score (#33), or null
  */
 public record ExtractionInput(String filename, PDDocument pdf, int page, boolean wholeDocument, String chordPro,
-                              Predicate<String> knownPerson) {
+                              Predicate<String> knownPerson, MusicXml musicXml) {
+
+    public ExtractionInput(String filename, PDDocument pdf, int page, boolean wholeDocument, String chordPro,
+                           Predicate<String> knownPerson) {
+        this(filename, pdf, page, wholeDocument, chordPro, knownPerson, null);
+    }
+
+    public static ExtractionInput ofMusicXml(MusicXml score) {
+        return new ExtractionInput(null, null, 1, true, null, Composers::isKnown, score);
+    }
 
     public static ExtractionInput ofFilename(String filename) {
         return new ExtractionInput(filename, null, 1, true, null, Composers::isKnown);

@@ -14,6 +14,7 @@ import io.github.patrickpraher.notenbank.metadata.Candidate;
 import io.github.patrickpraher.notenbank.metadata.Composers;
 import io.github.patrickpraher.notenbank.metadata.ExtractionInput;
 import io.github.patrickpraher.notenbank.metadata.MetadataExtractor;
+import io.github.patrickpraher.notenbank.metadata.MusicXml;
 import io.github.patrickpraher.notenbank.metadata.Values;
 import io.github.patrickpraher.notenbank.storage.FileStore;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -74,9 +75,15 @@ public class MetadataService {
         String owner = piece.owner;
 
         List<Candidate> candidates = new ArrayList<>();
+        MusicXml score = null;
+        if (file != null && FileType.isMusicXml(file.mimeType)) {
+            try (InputStream in = store.open(file.storageKey)) {
+                score = MusicXml.read(in);
+            }
+        }
         try (PDDocument pdf = file != null && file.isPdf() ? load(file) : null) {
             ExtractionInput input = new ExtractionInput(filename, pdf, file == null ? 1 : file.fromPage(), !part, chordPro,
-                    name -> Composers.isKnown(name) || PersonEntity.findByName(owner, name).isPresent());
+                    name -> Composers.isKnown(name) || PersonEntity.findByName(owner, name).isPresent(), score);
             for (MetadataExtractor extractor : extractors) {
                 try {
                     candidates.addAll(extractor.extract(input));

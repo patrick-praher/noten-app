@@ -268,6 +268,11 @@ export class SheetViewer {
         this.error.set($localize`Dieses Stück hat keine Notendatei.`);
         return;
       }
+      if (piece.files[0].mimeType.includes('musicxml')) {
+        // MusicXML is engraved by the score viewer (#33); setlist parameters go along
+        void this.router.navigate(['/pieces', id, 'score'], { replaceUrl: true, queryParamsHandling: 'preserve' });
+        return;
+      }
       this.source?.destroy();
       this.source = await PageSource.load(piece.files, (f) => fileUrl(piece.id, f.id));
       this.cache = new RenderCache(this.source);

@@ -24,6 +24,7 @@ import io.github.patrickpraher.notenbank.domain.PieceSettingsEntity;
 import io.github.patrickpraher.notenbank.domain.SetlistEntity;
 import io.github.patrickpraher.notenbank.domain.SheetFileEntity;
 import io.github.patrickpraher.notenbank.domain.UserPreferencesEntity;
+import io.github.patrickpraher.notenbank.metadata.MusicXml;
 import io.github.patrickpraher.notenbank.security.CurrentUser;
 import io.github.patrickpraher.notenbank.storage.FileStore;
 import io.quarkus.narayana.jta.runtime.TransactionConfiguration;
@@ -333,6 +334,10 @@ public class LibraryService {
                 ThumbnailService.PdfInfo info = thumbnails.pdf(tmp);
                 pageCount = info.pageCount();
                 if (!store.exists(FileStore.thumbnailKey(sha))) store.put(FileStore.thumbnailKey(sha), info.thumbnail());
+            } else if (type.get().isMusicXml()) {
+                MusicXml score = MusicXml.read(tmp);
+                pageCount = 1;
+                if (!store.exists(FileStore.thumbnailKey(sha))) store.put(FileStore.thumbnailKey(sha), thumbnails.score(score.title()));
             } else {
                 pageCount = 1;
                 if (!store.exists(FileStore.thumbnailKey(sha))) store.put(FileStore.thumbnailKey(sha), thumbnails.image(tmp));

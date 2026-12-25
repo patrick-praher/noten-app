@@ -873,7 +873,7 @@ paths:
     post:
       tags: [Import]
       operationId: importFiles
-      summary: Upload PDF or image files; every file becomes a piece
+      summary: Upload PDF, image (PNG, JPEG) or MusicXML (.musicxml, .mxl) files; every file becomes a piece
       requestBody:
         required: true
         content:
@@ -1764,7 +1764,7 @@ components:
     SuggestionSource:
       type: string
       description: Where a suggestion was found
-      enum: [PDF_INFO, FILENAME, TEXT_LAYER, CHORDPRO, CHORD_ANALYSIS, MUSICBRAINZ]
+      enum: [PDF_INFO, FILENAME, TEXT_LAYER, CHORDPRO, CHORD_ANALYSIS, MUSICBRAINZ, MUSICXML]
 
     MusicBrainzMatch:
       type: object

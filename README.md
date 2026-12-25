@@ -1,6 +1,7 @@
 # Notenbank 🎼
 
-*Die Bank für deine Noten.* – In German, *Noten* are both sheet music and bank notes.
+**Every note accounted for.** – In German a *Notenbank* is a central bank, and *Noten* are bank
+notes as well as sheet music: this one keeps the second kind safe.
 
 Self-hosted sheet music and guitar chord/tab reader, optimised for Android tablets.
 
@@ -15,7 +16,7 @@ Self-hosted sheet music and guitar chord/tab reader, optimised for Android table
   words anywhere on the pages: from the PDF's text, or recognized (OCR, German and English) on
   scans and photos, which also suggests title and credits from a scanned first page.
 - **Installable app** (PWA): add it to the Android home screen from Chrome's menu, it opens
-  in full screen and starts without network; German and English.
+  in full screen and starts without network; English and German (follows the browser, switchable in the settings menu).
 - **Annotations** on the sheets: pen with pressure, highlighter, eraser, text and stamps
   (dynamics, fingerings, bowings) in layers that can be hidden; undo/redo; saved per page.
 - **Play along** with recordings (MP3, M4A, OGG, WAV) or YouTube videos attached to a piece:
@@ -29,12 +30,12 @@ Self-hosted sheet music and guitar chord/tab reader, optimised for Android table
 - **MusicXML** (.musicxml, .mxl from MuseScore, Sibelius, Dorico …): engraved in the browser, so it
   reflows to the screen; transpose, zoom and play it back at 50–125 % with a following cursor.
 - **Tuner** with the tablet microphone: note, cents needle, string of the song's tuning, adjustable A4.
-- **Offline**: switch on *Offline verfügbar* for a piece or a whole setlist before the gig. Its
+- **Offline**: switch on *Available offline* for a piece or a whole setlist before the gig. Its
   sheets, chord texts and settings are kept on the device, so it plays without internet. Page
   positions, favourites and plays are sent once the network is back.
-- **Backup**: *Sicherung herunterladen* in the settings menu saves the whole library (sheets,
+- **Backup**: *Download backup (ZIP)* in the settings menu saves the whole library (sheets,
   metadata, chord texts, settings, annotations, setlists, saved searches) as one ZIP;
-  *Sicherung einspielen* adds such a ZIP to a library, skipping pieces that are already there.
+  *Restore backup …* adds such a ZIP to a library, skipping pieces that are already there.
   The ZIP holds `notenbank-export.json` (schema `LibraryExport` in `api/openapi.yaml`) and
   the files as `files/<sha256>`.
 

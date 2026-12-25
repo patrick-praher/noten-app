@@ -1,7 +1,7 @@
 {
   "name": "Notenbank",
   "short_name": "Notenbank",
-  "description": "Noten und Akkordblätter auf dem Tablet",
+  "description": "Sheet music and chord sheets on your tablet",
   "id": "/",
   "start_url": "/",
   "scope": "/",

@@ -76,6 +76,7 @@ public class LibraryService {
     private static final int VERSION = 1;
     private static final long MAX_MANIFEST = 200L * 1024 * 1024;
 
+    private final JobService jobs;
     private final CurrentUser user;
     private final FileStore store;
     private final ThumbnailService thumbnails;
@@ -89,7 +90,8 @@ public class LibraryService {
 
     public LibraryService(CurrentUser user, FileStore store, ThumbnailService thumbnails, SettingsService settings,
                           AnnotationService annotations, SetlistService setlists, CollectionService collections,
-                          MediaService media, Validator validator, ObjectMapper json) {
+                          MediaService media, Validator validator, ObjectMapper json, JobService jobs) {
+        this.jobs = jobs;
         this.media = media;
         this.user = user;
         this.store = store;
@@ -267,6 +269,7 @@ public class LibraryService {
             piece.files.add(storeFile(zip, f, piece, position++));
         }
         piece.persist();
+        jobs.recognizeText(piece);
         if (p.getChordSheet() != null) {
             ChordSheetEntity sheet = new ChordSheetEntity();
             sheet.piece = piece;

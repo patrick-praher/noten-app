@@ -1765,7 +1765,7 @@ components:
     SuggestionSource:
       type: string
       description: Where a suggestion was found
-      enum: [PDF_INFO, FILENAME, TEXT_LAYER, CHORDPRO, CHORD_ANALYSIS, MUSICBRAINZ, MUSICXML]
+      enum: [PDF_INFO, FILENAME, TEXT_LAYER, CHORDPRO, CHORD_ANALYSIS, MUSICBRAINZ, MUSICXML, OCR]
 
     MusicBrainzMatch:
       type: object
@@ -1803,7 +1803,10 @@ components:
         id: { type: string, format: uuid }
         type:
           type: string
-          enum: [EXTRACT_METADATA]
+          description: |
+            EXTRACT_METADATA: suggestions from the files. RECOGNIZE_TEXT: the text of all pages
+            (text layer, or OCR for scans) for the search, and suggestions from scanned first pages.
+          enum: [EXTRACT_METADATA, RECOGNIZE_TEXT]
         status:
           type: string
           enum: [QUEUED, RUNNING, DONE, FAILED]

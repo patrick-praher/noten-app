@@ -104,6 +104,8 @@ jobs:
         working-directory: frontend
         run: npm ci && npm run build
 
+      # the backend image installs Tesseract (apt-get), which runs emulated for arm64
+      - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
         if: env.PUBLISH == 'true'
@@ -127,7 +129,6 @@ jobs:
           images: ghcr.io/${{ github.repository_owner }}/notenbank-frontend
           tags: *tags
 
-      # both Dockerfiles only copy build output, so multi-arch needs no emulation
       - uses: docker/build-push-action@v7
         with:
           context: backend

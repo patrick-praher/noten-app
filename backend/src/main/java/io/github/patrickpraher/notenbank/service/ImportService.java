@@ -119,6 +119,7 @@ public class ImportService {
         item.setStatus(ImportItem.StatusEnum.CREATED);
         item.setPieceId(piece.id);
         item.setJobId(jobs.extractMetadataNow(piece).id); // suggestions, sure values filled in
+        jobs.recognizeText(piece); // text of all pages for the search, OCR for scans
         return item;
     }
 

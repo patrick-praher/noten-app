@@ -11,7 +11,9 @@ Self-hosted sheet music and guitar chord/tab reader, optimised for Android table
   auto-scroll.
 - **Metadata** (artist, composer, year, genre, key, …), extracted automatically where possible,
   or looked up in MusicBrainz on request (you pick the recording, its data becomes suggestions);
-  used for faceted search; favourites, recently played and saved searches.
+  used for faceted search; favourites, recently played and saved searches. The search also finds
+  words anywhere on the pages: from the PDF's text, or recognized (OCR, German and English) on
+  scans and photos, which also suggests title and credits from a scanned first page.
 - **Installable app** (PWA): add it to the Android home screen from Chrome's menu, it opens
   in full screen and starts without network; German and English.
 - **Annotations** on the sheets: pen with pressure, highlighter, eraser, text and stamps

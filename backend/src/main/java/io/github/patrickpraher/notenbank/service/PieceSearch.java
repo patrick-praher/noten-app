@@ -33,6 +33,8 @@ public class PieceSearch {
     static final int MAX_TOKENS = 8;
 
     private static final String VECTOR = "to_tsvector('simple', f_unaccent(p.search_text))";
+    /** Text of the pages (text layer or OCR): only whole-word prefixes, trigrams would match OCR noise */
+    private static final String PAGE_VECTOR = "to_tsvector('simple', f_unaccent(p.page_text))";
 
     private final EntityManager em;
     private final CurrentUser user;
@@ -104,14 +106,16 @@ public class PieceSearch {
                 String t = "t" + i;
                 params.put(t, tokens.get(i));
                 // every word must match: as prefix in the full-text vector or, for words of 3+ letters, by trigram similarity
-                String prefix = VECTOR + " @@ to_tsquery('simple', quote_literal(f_unaccent(:" + t + ")) || ':*')";
+                String query = " @@ to_tsquery('simple', quote_literal(f_unaccent(:" + t + ")) || ':*')";
+                String prefix = VECTOR + query;
+                String onPage = PAGE_VECTOR + query;
                 String similar = "word_similarity(f_unaccent(:" + t + "), f_unaccent(p.search_text))";
-                where.append(" and (").append(prefix);
+                where.append(" and (").append(prefix).append(" or ").append(onPage);
                 if (tokens.get(i).length() >= 3) {
                     where.append(" or ").append(similar).append(" >= ").append(WORD_SIMILARITY);
                 }
                 where.append(")");
-                rankParts.add("(case when " + prefix + " then 1 else 0 end + " + similar + ")");
+                rankParts.add("(case when " + prefix + " then 1 when " + onPage + " then 0.5 else 0 end + " + similar + ")");
             }
             // matches in the title count double
             params.put("q", String.join(" ", tokens));

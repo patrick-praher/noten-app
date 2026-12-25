@@ -1,6 +1,10 @@
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import { SheetFile } from '../api';
 import { fitScale } from './navigation';
+import type { Crop } from '../shared/view-settings';
+import { croppedSize, isCropped } from './page-display';
+import { loadBytes, offlineObjectUrl } from '../shared/offline';
+import { Angle, Rotations, turnedSize } from './rotation';
 
 /** Largest canvas we render (bytes); keeps memory in check on tablets with high pixel density. */
 const MAX_CANVAS_PIXELS = 4096 * 4096;
@@ -10,11 +14,17 @@ export interface RenderBox {
   height: number;
   fitWidth: boolean;
   dpr: number;
+  /** margins cut off (#20), of the turned page */
+  crop?: Crop | null;
+  /** pages shown turned (#75) */
+  rotations?: Rotations;
 }
 
 /** One page of a piece, either a PDF page or an image file. */
 interface PageRef {
-  render(box: RenderBox): Promise<HTMLCanvasElement>;
+  render(box: RenderBox, angle: Angle): Promise<HTMLCanvasElement>;
+  /** size as stored (not turned), in any unit */
+  size(): Promise<{ width: number; height: number }>;
 }
 
 /** All pages of a piece across its files (PDFs and images) as one sequence. */
@@ -46,7 +56,13 @@ export class PageSource {
   }
 
   render(index: number, box: RenderBox): Promise<HTMLCanvasElement> {
-    return this.pages[index].render(box);
+    return this.pages[index].render(box, box.rotations?.get(index) ?? 0);
+  }
+
+  /** Height / width of a page as stored, before it is turned. */
+  async aspect(index: number): Promise<number> {
+    const { width, height } = await this.pages[index].size();
+    return height / width;
   }
 
   destroy(): void {
@@ -56,18 +72,16 @@ export class PageSource {
 
 /** Starts loading a PDF with pdf.js (loaded lazily, so it only ends up in the chunks that need it). */
 export async function openPdf(url: string): Promise<PDFDocumentLoadingTask> {
-  const pdfjs = await import('pdfjs-dist');
+  const [pdfjs, data] = await Promise.all([import('pdfjs-dist'), loadBytes(url)]);
   pdfjs.GlobalWorkerOptions.workerSrc = '/pdfjs/pdf.worker.min.mjs';
   return pdfjs.getDocument({
-    url,
+    // fetched here, so a file kept for offline use (#28) can stand in when there is no network
+    data,
     cMapUrl: '/pdfjs/cmaps/',
     cMapPacked: true,
     standardFontDataUrl: '/pdfjs/standard_fonts/',
     wasmUrl: '/pdfjs/wasm/',
     iccUrl: '/pdfjs/iccs/',
-    // the backend serves whole files (ETag-cached); no range requests yet
-    disableRange: true,
-    disableStream: true,
   });
 }
 
@@ -83,15 +97,31 @@ class PdfPage implements PageRef {
 
   constructor(private readonly doc: PDFDocumentProxy, private readonly number: number) {}
 
-  async render(box: RenderBox): Promise<HTMLCanvasElement> {
+  async size(): Promise<{ width: number; height: number }> {
+    this.page ??= this.doc.getPage(this.number);
+    const { width, height } = (await this.page).getViewport({ scale: 1 });
+    return { width, height };
+  }
+
+  async render(box: RenderBox, angle: Angle): Promise<HTMLCanvasElement> {
     this.page ??= this.doc.getPage(this.number);
     const page = await this.page;
-    const base = page.getViewport({ scale: 1 });
-    const cssScale = fitScale(base.width, base.height, box.width, box.height, box.fitWidth);
-    const scale = limitScale(cssScale * box.dpr, base.width, base.height);
-    const viewport = page.getViewport({ scale });
+    // pdf.js turns the page (on top of the turn stored in the PDF) and swaps width and height
+    const rotation = (page.rotate + angle) % 360;
+    const base = page.getViewport({ scale: 1, rotation });
+    const crop = isCropped(box.crop) ? box.crop : null;
+    const shown = croppedSize(base.width, base.height, crop);
+    const cssScale = fitScale(shown.width, shown.height, box.width, box.height, box.fitWidth);
+    const scale = limitScale(cssScale * box.dpr, shown.width, shown.height);
+    // the viewport is moved so that the cropped area starts at the canvas origin
+    const viewport = page.getViewport({
+      scale,
+      rotation,
+      offsetX: crop ? -crop.left * base.width * scale : 0,
+      offsetY: crop ? -crop.top * base.height * scale : 0,
+    });
 
-    const canvas = createCanvas(viewport.width, viewport.height, base.width * cssScale, base.height * cssScale);
+    const canvas = createCanvas(shown.width * scale, shown.height * scale, shown.width * cssScale, shown.height * cssScale);
     await page.render({ canvas, viewport, background: 'white' }).promise;
     return canvas;
   }
@@ -102,18 +132,31 @@ class ImagePage implements PageRef {
 
   constructor(private readonly url: string) {}
 
-  async render(box: RenderBox): Promise<HTMLCanvasElement> {
+  async size(): Promise<{ width: number; height: number }> {
     this.image ??= loadImage(this.url);
     const img = await this.image;
-    const cssScale = fitScale(img.naturalWidth, img.naturalHeight, box.width, box.height, box.fitWidth);
-    const scale = limitScale(cssScale * box.dpr, img.naturalWidth, img.naturalHeight);
-    const canvas = createCanvas(img.naturalWidth * scale, img.naturalHeight * scale,
-      img.naturalWidth * cssScale, img.naturalHeight * cssScale);
+    return { width: img.naturalWidth, height: img.naturalHeight };
+  }
+
+  async render(box: RenderBox, angle: Angle): Promise<HTMLCanvasElement> {
+    this.image ??= loadImage(this.url);
+    const img = await this.image;
+    const turned = turnedSize(img.naturalWidth, img.naturalHeight, angle);
+    const crop = isCropped(box.crop) ? box.crop : null;
+    const shown = croppedSize(turned.width, turned.height, crop);
+    const cssScale = fitScale(shown.width, shown.height, box.width, box.height, box.fitWidth);
+    const scale = limitScale(cssScale * box.dpr, shown.width, shown.height);
+    const canvas = createCanvas(shown.width * scale, shown.height * scale, shown.width * cssScale, shown.height * cssScale);
     const ctx = canvas.getContext('2d')!;
     ctx.fillStyle = 'white';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    // the turned image at this scale, moved so that the cropped area starts at the origin
+    ctx.scale(scale, scale);
+    ctx.translate(-(crop?.left ?? 0) * turned.width, -(crop?.top ?? 0) * turned.height);
+    ctx.translate(turned.width / 2, turned.height / 2);
+    ctx.rotate((angle * Math.PI) / 180);
+    ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
     return canvas;
   }
 }
@@ -138,7 +181,11 @@ function loadImage(url: string): Promise<HTMLImageElement> {
     const img = new Image();
     img.decoding = 'async';
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error(`Bild konnte nicht geladen werden: ${url}`));
+    img.onerror = () => void offlineObjectUrl(url).then((kept) => {
+      // without network: the copy kept for offline use (#28)
+      if (kept && img.src !== kept) img.src = kept;
+      else reject(new Error($localize`Bild konnte nicht geladen werden: ${url}:url:`));
+    });
     img.src = url;
   });
 }

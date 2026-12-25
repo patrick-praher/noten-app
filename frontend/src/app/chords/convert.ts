@@ -4,13 +4,14 @@
  * tablature becomes tab blocks and header lines (Capo, Key, Tuning…) become directives.
  */
 import { isChord } from './chord';
+import { parseStrum } from './strum';
 
 /** Tokens that may stand in a chord line besides chords */
 const CHORD_LINE_EXTRA = /^(N\.?C\.?|\(?[x×]\d+\)?|\d+[x×]|\|+|:?\|\|?:?|-+|\.+|\/+|%|\*|\(|\)|→|>)$/i;
 const SECTION_HEADER = /^\s*[[(]?\s*((?:pre[- ]?)?chorus|refrain|verse|strophe|bridge|intro|outro|pre[- ]?refrain|interlude|instrumental|solo|riff|hook|coda|ending|tag|break|zwischenspiel|vorspiel|nachspiel)(\s*\d+)?\s*(\(?[x×]\s*\d+\)?)?\s*[\])]?\s*:?\s*$/i;
 const BRACKET_HEADER = /^\s*\[([^\]]{1,40})\]\s*$/;
 const TAB_LINE = /^\s*[A-Ga-g][#b]?\s*[|:]\s*[-0-9a-z|/\\~().*<>^=\s]*[-|]\s*$/;
-const HEADER_LINE = /^\s*(capo|key|tonart|tuning|stimmung|tempo|bpm|time|takt)\s*[:=-]?\s*(.+?)\s*$/i;
+const HEADER_LINE = /^\s*(capo|key|tonart|tuning|stimmung|tempo|bpm|time|takt|strumming(?: pattern)?|strum(?: pattern)?|schlagmuster|rhythmus)\s*[:=-]?\s*(.+?)\s*$/i;
 
 export interface Conversion {
   chordPro: string;
@@ -113,6 +114,9 @@ export function convertToChordPro(input: string): Conversion {
       } else if (name === 'tempo' || name === 'bpm') {
         const bpm = /(\d+)/.exec(value);
         if (bpm) { meta['tempo'] = bpm[1]; out.push(`{tempo: ${bpm[1]}}`); }
+      } else if (/^(strum|schlag|rhythmus)/.test(name)) {
+        if (parseStrum(value)) { meta['strum'] = value; out.push(`{x_strum: ${value}}`); }
+        else out.push(`{comment: Schlagmuster: ${value}}`);
       } else if (name === 'time' || name === 'takt') {
         meta['time'] = value; out.push(`{time: ${value}}`);
       } else {

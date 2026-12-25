@@ -1,9 +1,41 @@
-<div class="viewer">
+<div class="viewer" [class.night]="prefs.value().nightMode" [style.--page-filter]="pageFilter()">
   <div #stage class="stage" [class.fit-width]="layout().fitWidth"
        (pointerdown)="onPointerDown($event)" (pointerup)="onPointerUp($event)"
        (pointercancel)="onPointerUp($event)">
     <div #pages class="pages" [class.double]="layout().pagesPerView === 2"></div>
+    <app-ink-layer [boxes]="inkBoxes()" [crop]="pieceView().crop" [drawing]="drawing()" />
+    <div class="marks-layer" [class.hidden]="drawing()">
+      @for (m of markBoxes(); track m.index) {
+        <button type="button" class="mark" [style.left.px]="m.left" [style.top.px]="m.top" (click)="follow(m.index)"
+                (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()">{{ m.label }}</button>
+      }
+    </div>
   </div>
+
+  @if (drawing()) {
+    <app-ink-toolbar (done)="stopDrawing()" />
+  }
+  @if (placing(); as step) {
+    <div class="placing" role="status" (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()">
+      <span>
+        @if (step === 'source') {
+          <ng-container i18n>Tippe auf die Stelle mit dem Sprungzeichen (z. B. D.S.).</ng-container>
+        } @else {
+          <ng-container i18n>Blättere zum Ziel und tippe auf die Stelle, an der es weitergeht.</ng-container>
+        }
+      </span>
+      @if (step === 'target') {
+        <button mat-icon-button (click)="turnPage('prev')" i18n-aria-label aria-label="Seite zurück"><mat-icon>chevron_left</mat-icon></button>
+        <button mat-icon-button (click)="turnPage('next')" i18n-aria-label aria-label="Seite weiter"><mat-icon>chevron_right</mat-icon></button>
+      }
+      <button mat-button (click)="cancelLink()" i18n>Abbrechen</button>
+    </div>
+  }
+  @if (jumpBack()) {
+    <button mat-flat-button class="jump-back" (click)="back()" (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()">
+      <mat-icon>undo</mat-icon> {{ backLabel() }}
+    </button>
+  }
 
   @if (loading()) {
     <div class="center"><mat-spinner diameter="48" /></div>
@@ -12,8 +44,8 @@
     <div class="center message">
       <mat-icon>error_outline</mat-icon>
       <p>{{ message }}</p>
-      <button mat-flat-button (click)="edit()">Stück bearbeiten</button>
-      <a mat-button routerLink="/">Zur Bibliothek</a>
+      <button mat-flat-button (click)="edit()" i18n>Stück bearbeiten</button>
+      <a mat-button routerLink="/" i18n>Zur Bibliothek</a>
     </div>
   }
   @if (edgeHint(); as text) {
@@ -21,34 +53,58 @@
   }
 
   @if (!menuVisible() && pageCount()) {
-    <div class="page-badge">{{ pageLabel() }}</div>
+    <div class="page-badge">{{ pageLabel() }}@if (play.active() && atLastView()) {@if (play.next(); as next) { · <ng-container i18n>weiter: {{ next.title }}</ng-container> } @else { · <ng-container i18n>Ende der Setlist</ng-container> }}</div>
   }
 
   @if (menuVisible()) {
     <header class="bar top" (pointerdown)="keepMenu()" (pointerup)="scheduleMenuHide()">
-      <a mat-icon-button routerLink="/" aria-label="Zur Bibliothek"><mat-icon>arrow_back</mat-icon></a>
+      <a mat-icon-button [routerLink]="play.backLink()" [attr.aria-label]="play.active() ? toSetlist : toLibrary"><mat-icon>arrow_back</mat-icon></a>
       <div class="title">
         <span>{{ piece()?.title }}</span>
         <small>{{ (piece()?.artists ?? []).concat(piece()?.composers ?? []).join(', ') }}</small>
       </div>
-      <mat-button-toggle-group [value]="settings.mode()" (change)="setMode($event.value)"
-                               hideSingleSelectionIndicator aria-label="Ansicht">
+      <mat-button-toggle-group [value]="mode()" (change)="setMode($event.value)"
+                               hideSingleSelectionIndicator i18n-aria-label aria-label="Ansicht">
         @for (m of modes; track m.value) {
-          <mat-button-toggle [value]="m.value" [attr.aria-label]="m.label" [title]="m.label">
+          <mat-button-toggle [value]="m.value" [aria-label]="m.label" [title]="m.label">
             <mat-icon>{{ m.icon }}</mat-icon>
           </mat-button-toggle>
         }
       </mat-button-toggle-group>
-      <button mat-icon-button (click)="toggleSettings()" aria-label="Pedal & Einstellungen" title="Pedal & Einstellungen">
+      <app-setlist-bar />
+      <app-add-to-setlist [pieceIds]="[id()]" [iconOnly]="true" />
+      <button mat-icon-button (click)="startDrawing()" [disabled]="!pageCount()"
+              i18n-aria-label aria-label="Anmerkungen zeichnen" i18n-title title="Anmerkungen zeichnen">
+        <mat-icon>draw</mat-icon>
+      </button>
+      <button mat-icon-button (click)="toggleMarks()" [attr.aria-pressed]="marksOpen()"
+              i18n-aria-label aria-label="Lesezeichen & Sprünge" i18n-title title="Lesezeichen & Sprünge">
+        <mat-icon>bookmarks</mat-icon>
+      </button>
+      <button mat-icon-button (click)="startAutoScroll()" [disabled]="!pageCount()"
+              i18n-aria-label aria-label="Automatisch scrollen" i18n-title title="Automatisch scrollen">
+        <mat-icon>keyboard_double_arrow_down</mat-icon>
+      </button>
+      @if (media().length) {
+        <button mat-icon-button (click)="togglePlayAlong()" [attr.aria-pressed]="playAlongOpen()"
+                i18n-aria-label aria-label="Mitspielen" i18n-title title="Mitspielen">
+          <mat-icon>headphones</mat-icon>
+        </button>
+      }
+      <button mat-icon-button (click)="toggleMetronome()" [class.on]="metronome.running()" [attr.aria-pressed]="metronomeOpen()"
+              i18n-aria-label aria-label="Metronom" i18n-title title="Metronom">
+        <mat-icon>av_timer</mat-icon>
+      </button>
+      <button mat-icon-button (click)="toggleSettings()" i18n-aria-label aria-label="Pedal & Einstellungen" i18n-title title="Pedal & Einstellungen">
         <mat-icon>settings_remote</mat-icon>
       </button>
-      <button mat-icon-button (click)="edit()" aria-label="Metadaten bearbeiten" title="Metadaten bearbeiten">
+      <button mat-icon-button (click)="edit()" i18n-aria-label aria-label="Metadaten bearbeiten" i18n-title title="Metadaten bearbeiten">
         <mat-icon>edit</mat-icon>
       </button>
       @if (!isFullscreen()) {
-        <button mat-icon-button (click)="toggleFullscreen()" aria-label="Vollbild" title="Vollbild"><mat-icon>fullscreen</mat-icon></button>
+        <button mat-icon-button (click)="toggleFullscreen()" i18n-aria-label aria-label="Vollbild" i18n-title title="Vollbild"><mat-icon>fullscreen</mat-icon></button>
       } @else {
-        <button mat-icon-button (click)="toggleFullscreen()" aria-label="Vollbild beenden" title="Vollbild beenden"><mat-icon>fullscreen_exit</mat-icon></button>
+        <button mat-icon-button (click)="toggleFullscreen()" i18n-aria-label aria-label="Vollbild beenden" i18n-title title="Vollbild beenden"><mat-icon>fullscreen_exit</mat-icon></button>
       }
     </header>
 
@@ -56,42 +112,148 @@
       <footer class="bar bottom" (pointerdown)="keepMenu()" (pointerup)="scheduleMenuHide()">
         <span class="page-label">{{ pageLabel() }}</span>
         <mat-slider class="slider" min="1" [max]="pageCount()" step="1" discrete>
-          <input matSliderThumb [value]="visible()[0] + 1" (valueChange)="goTo($event - 1)" aria-label="Seite" />
+          <input matSliderThumb [value]="visible()[0] + 1" (valueChange)="goTo($event - 1)" i18n-aria-label aria-label="Seite" />
         </mat-slider>
       </footer>
     }
   }
 
+  @if (autoScroll.state() !== 'off') {
+    <app-auto-scroll-bar [class.raised]="menuVisible() && pageCount() > 1" (durationChange)="saveScrollDuration($event)"
+                         (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()" />
+  }
+
+  @if (playAlongOpen() && piece(); as p) {
+    <app-play-along [pieceId]="p.id" [media]="media()" (closed)="togglePlayAlong()"
+                    (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()" />
+  }
+
+  @if (metronomeOpen()) {
+    <app-metronome-panel [piece]="piece()" (pieceChange)="piece.set($event)" (closed)="toggleMetronome()"
+                         (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()" />
+  } @else if (metronome.running()) {
+    <app-metronome-indicator [class.raised]="menuVisible() && pageCount() > 1" (opened)="toggleMetronome()"
+                             (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()" />
+  }
+
+  @if (marksOpen()) {
+    <app-marks-panel [bookmarks]="pieceView().bookmarks" [links]="pieceView().links" [page]="visible()[0] ?? 0"
+                     (closed)="toggleMarks()" (go)="goToMark($event)" (addBookmark)="addBookmark()"
+                     (removeBookmark)="removeBookmark($event)" (addLink)="startLink()" (removeLink)="removeLink($event)"
+                     (setPass)="setLinkPass($event.index, $event.pass)"
+                     (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()" />
+  }
+
   @if (settingsOpen()) {
     <section class="settings" (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()">
       <header>
-        <h2>Pedal &amp; Bedienung</h2>
-        <button mat-icon-button (click)="toggleSettings()" aria-label="Schließen"><mat-icon>close</mat-icon></button>
+        <h2 i18n>Einstellungen</h2>
+        <button mat-icon-button (click)="toggleSettings()" i18n-aria-label aria-label="Schließen"><mat-icon>close</mat-icon></button>
       </header>
-      <p class="hint">Bluetooth-Pedale arbeiten wie eine Tastatur. Tippe auf „Taste lernen“ und drücke dann das Pedal.</p>
+      <h3 i18n>Pedal</h3>
+      <p class="hint" i18n>Bluetooth-Pedale arbeiten wie eine Tastatur. Tippe auf „Taste lernen“ und drücke dann das Pedal.</p>
 
       @for (a of actions; track a) {
         <div class="key-row">
-          <strong>{{ a === 'next' ? 'Weiter' : 'Zurück' }}</strong>
+          <strong>@if (a === 'next') { <ng-container i18n>Weiter</ng-container> } @else { <ng-container i18n>Zurück</ng-container> }</strong>
           <div class="keys">
             @for (k of keysFor(a); track k) {
-              <button mat-stroked-button class="key" iconPositionEnd (click)="removeKey(a, k)" [attr.aria-label]="'Taste ' + keyLabel(k) + ' entfernen'">
+              <button mat-stroked-button class="key" iconPositionEnd (click)="removeKey(a, k)" [attr.aria-label]="removeKeyLabel(k)">
                 {{ keyLabel(k) }} <mat-icon>close</mat-icon>
               </button>
             }
           </div>
           <button mat-flat-button (click)="learning.set(a)" [disabled]="learning() !== null">
-            {{ learning() === a ? 'Pedal drücken…' : 'Taste lernen' }}
+            @if (learning() === a) { <ng-container i18n>Pedal drücken…</ng-container> } @else { <ng-container i18n>Taste lernen</ng-container> }
           </button>
         </div>
       }
       <div class="row">
-        <mat-slide-toggle [checked]="settings.autoFullscreen()" (change)="settings.autoFullscreen.set($event.checked)">
-          Beim Öffnen Vollbild
+        <mat-slide-toggle [checked]="prefs.value().autoFullscreen" (change)="setAutoFullscreen($event.checked)">
+          <ng-container i18n>Beim Öffnen Vollbild</ng-container>
         </mat-slide-toggle>
-        <button mat-button (click)="resetKeys()">Standardtasten</button>
+        <button mat-button (click)="resetKeys()" i18n>Standardtasten</button>
       </div>
-      <p class="hint">Tippen: linkes Drittel zurück, rechtes Drittel weiter, Mitte zeigt die Leiste. Wischen blättert ebenfalls.</p>
+      <div class="row">
+        <span i18n>Ansicht dieses Stücks: {{ modeLabel() }}</span>
+        @if (ownMode()) {
+          <button mat-button (click)="modeAsDefault()" i18n>Für alle Stücke verwenden</button>
+        }
+      </div>
+
+      <h3 i18n>Darstellung</h3>
+      <div class="row">
+        <mat-slide-toggle [checked]="prefs.value().nightMode" (change)="setNightMode($event.checked)">
+          <ng-container i18n>Nachtmodus: Noten hell auf dunkel</ng-container>
+        </mat-slide-toggle>
+      </div>
+      <div class="row">
+        <mat-slide-toggle [checked]="pieceView().halfPage" (change)="setHalfPage($event.checked)" [disabled]="!onePageView()">
+          <ng-container i18n>Halbe Seiten umblättern</ng-container>
+        </mat-slide-toggle>
+      </div>
+      <p class="hint">
+        @if (onePageView()) {
+          <ng-container i18n>Zuerst erscheint die obere Hälfte der nächsten Seite, unten bleibt das Ende dieser Seite stehen.</ng-container>
+        } @else {
+          <ng-container i18n>Nur in der Ansicht „Eine Seite“.</ng-container>
+        }
+      </p>
+
+      <div class="adjust">
+        <span class="crop-label" i18n>Helligkeit</span>
+        <mat-slider class="crop-slider" min="0.5" max="1.5" step="0.05">
+          <input matSliderThumb [value]="pieceView().brightness" (valueChange)="setBrightness($event)" i18n-aria-label aria-label="Helligkeit" />
+        </mat-slider>
+        <span class="crop-value">{{ percent(pieceView().brightness) }} %</span>
+        <span class="crop-label" i18n>Kontrast</span>
+        <mat-slider class="crop-slider" min="0.5" max="2" step="0.05">
+          <input matSliderThumb [value]="pieceView().contrast" (valueChange)="setContrast($event)" i18n-aria-label aria-label="Kontrast" />
+        </mat-slider>
+        <span class="crop-value">{{ percent(pieceView().contrast) }} %</span>
+      </div>
+      <div class="row">
+        <button mat-button (click)="resetAdjustments()" [disabled]="pieceView().brightness === 1 && pieceView().contrast === 1" i18n>Wie gespeichert</button>
+      </div>
+
+      <h3 i18n>Seiten drehen</h3>
+      <div class="row">
+        <button mat-stroked-button (click)="turnPages(-90)" [disabled]="!pageCount()">
+          <mat-icon>rotate_left</mat-icon> <ng-container i18n>Links</ng-container>
+        </button>
+        <button mat-stroked-button (click)="turnPages(90)" [disabled]="!pageCount()">
+          <mat-icon>rotate_right</mat-icon> <ng-container i18n>Rechts</ng-container>
+        </button>
+        <button mat-button (click)="turnPages(90, true)" [disabled]="!pageCount()" i18n>Alle Seiten rechts drehen</button>
+        <button mat-button (click)="resetRotation()" [disabled]="!pieceView().rotations.length" i18n>Nicht drehen</button>
+      </div>
+      <p class="hint">
+        @if (layout().pagesPerView === 2) {
+          <ng-container i18n>Dreht beide Seiten im Blick, mit Zeichnungen und Sprungmarken.</ng-container>
+        } @else {
+          <ng-container i18n>Dreht die Seite im Blick, mit Zeichnungen und Sprungmarken.</ng-container>
+        }
+      </p>
+
+      <h3 i18n>Ränder abschneiden</h3>
+      <div class="crop">
+        @for (c of cropSides; track c.side) {
+          <span class="crop-label">{{ c.label }}</span>
+          <mat-slider class="crop-slider" min="0" [max]="maxCrop" step="1">
+            <input matSliderThumb [value]="cropPercent(c.side)" (valueChange)="setCropSide(c.side, $event)" [attr.aria-label]="c.label" />
+          </mat-slider>
+          <span class="crop-value">{{ cropPercent(c.side) }} %</span>
+        }
+      </div>
+      <div class="row">
+        <button mat-stroked-button (click)="detectMargins()" [disabled]="detecting() || !pageCount()">
+          <mat-icon>crop</mat-icon> <ng-container i18n>Automatisch erkennen</ng-container>
+        </button>
+        <button mat-button (click)="setCrop(null)" [disabled]="!pieceView().crop" i18n>Nicht abschneiden</button>
+      </div>
+
+      <p class="hint" i18n>Tippen:
+ linkes Drittel zurück, rechtes Drittel weiter, Mitte zeigt die Leiste. Wischen blättert ebenfalls.</p>
     </section>
   }
 </div>

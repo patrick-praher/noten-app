@@ -56,6 +56,32 @@ export function turn(first: number, pageCount: number, layout: Layout, action: A
   return target;
 }
 
+// ---- half-page turns (#20) ---------------------------------------------------------
+
+/** Half-page turns work in the one-page view; with two pages or page width they are off. */
+export function halfPageApplies(layout: Layout): boolean {
+  return layout.pagesPerView === 1 && !layout.fitWidth;
+}
+
+/** Where the reader is: a page, or (half) the top of the next page over the bottom of this one. */
+export interface Position {
+  first: number;
+  half: boolean;
+}
+
+/**
+ * Forward: page → half (top of the next page appears, the end of this one stays) → next page.
+ * Back always goes to a whole page.
+ */
+export function turnHalf(pos: Position, pageCount: number, action: Action): Position | null {
+  if (action === 'next') {
+    if (pos.half) return { first: pos.first + 1, half: false };
+    return pos.first + 1 < pageCount ? { first: pos.first, half: true } : null;
+  }
+  if (pos.half) return { first: pos.first, half: false };
+  return pos.first > 0 ? { first: pos.first - 1, half: false } : null;
+}
+
 /** The views around the current one, nearest first – these are pre-rendered. */
 export function neighbourViews(first: number, pageCount: number, layout: Layout, distance = 2): number[][] {
   const result: number[][] = [];
@@ -103,8 +129,9 @@ export function bindKey(bindings: KeyBindings, action: Action, key: string): Key
 
 export function keyLabel(key: string): string {
   const labels: Record<string, string> = {
-    ' ': 'Leertaste', ArrowRight: '→', ArrowLeft: '←', ArrowUp: '↑', ArrowDown: '↓',
-    PageDown: 'Bild ↓', PageUp: 'Bild ↑', Enter: 'Enter', Backspace: '⌫',
+    ' ': $localize`Leertaste`, ArrowRight: '→', ArrowLeft: '←', ArrowUp: '↑', ArrowDown: '↓',
+    PageDown: $localize`Bild ↓`, PageUp: $localize`Bild ↑`, Enter: 'Enter', Backspace: '⌫',
+
   };
   return labels[key] ?? key;
 }

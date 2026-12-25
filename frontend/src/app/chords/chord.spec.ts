@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isChord, keyOf, openShapeRatio, parseChord, spellingOfKey, suggestCapo, transposeChord, transposeKey } from './chord';
+import { isChord, keyOf, openShapeRatio, parseChord, simplifyChord, spellingOfKey, suggestCapo, transposeChord, transposeKey } from './chord';
 
 describe('parseChord', () => {
   it.each([
@@ -90,17 +90,43 @@ describe('transposeChord', () => {
 describe('capo', () => {
   it('counts open shapes with capo', () => {
     // Bb Eb F Gm with capo 3 are G C D Em
-    expect(openShapeRatio(['Bb', 'Eb', 'F', 'Gm'], 0)).toBe(0);
+    expect(openShapeRatio(['Bb', 'Eb', 'F', 'Gm'], 0)).toBe(0.25); // F counts as an open shape
     expect(openShapeRatio(['Bb', 'Eb', 'F', 'Gm'], 3)).toBe(1);
   });
 
   it('suggests a capo for barré-heavy songs', () => {
     expect(suggestCapo(['Bb', 'Eb', 'F', 'Gm', 'Bb'])).toBe(3); // G C D Em – capo 1 (A D E F#m) has a barré
-    expect(suggestCapo(['F#', 'B', 'C#', 'D#m'])).toBe(4);       // D G A Bm: 3 of 4 open, the lowest fret with that
+    expect(suggestCapo(['F#', 'B', 'C#', 'D#m'])).toBe(6);       // C F G Am: all open now that F counts
+    expect(suggestCapo(['Ab', 'Db', 'Eb', 'Fm'])).toBe(1);       // G C D Em
+  });
+
+  it('counts F as an open shape unless the player finds it hard', () => {
+    expect(suggestCapo(['C', 'F', 'G', 'Am'])).toBeNull();
+    expect(openShapeRatio(['F', 'C', 'G'], 0)).toBe(1);
+    expect(openShapeRatio(['F', 'C', 'G'], 0, false)).toBeCloseTo(2 / 3);
+    expect(openShapeRatio(['Bb', 'Eb', 'F', 'Gm'], 0, false)).toBe(0);
+    expect(suggestCapo(['F#', 'B', 'C#', 'D#m'], false)).toBe(4); // D G A Bm
+    expect(suggestCapo(['C', 'F', 'G', 'Am'], false)).toBe(5); // G C D Em
   });
 
   it('does not suggest a capo for open songs', () => {
     expect(suggestCapo(['G', 'D', 'Em', 'C'])).toBeNull();
     expect(suggestCapo([])).toBeNull();
+  });
+});
+
+describe('simplifyChord', () => {
+  it('keeps the triad of a chord', () => {
+    const cases: Record<string, string> = {
+      Cmaj9: 'C', Cmaj7: 'C', CM7: 'C', 'CΔ7': 'C', Am7: 'Am', 'A-7': 'Am', Amin9: 'Am', D7sus4: 'D', Dsus2: 'D', 'G/B': 'G',
+      'D/F#': 'D', 'Am7/G': 'Am', Cadd9: 'C', G6: 'G', E7: 'E', 'E7#9': 'E', A13: 'A', G5: 'G', 'F#m7b5': 'F#dim', 'Bø7': 'Bdim',
+      Cdim7: 'Cdim', 'C°': 'Cdim', Caug: 'Caug', 'C+': 'Caug', 'Bbm(maj7)': 'Bbm', Ebmaj7: 'Eb', C: 'C', Am: 'Am',
+    };
+    for (const [from, to] of Object.entries(cases)) expect(simplifyChord(from), from).toBe(to);
+  });
+
+  it('leaves what is not a chord', () => {
+    expect(simplifyChord('N.C.')).toBe('N.C.');
+    expect(simplifyChord('x2')).toBe('x2');
   });
 });

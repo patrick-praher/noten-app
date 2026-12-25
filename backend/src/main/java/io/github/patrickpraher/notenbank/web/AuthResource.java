@@ -20,13 +20,15 @@ public class AuthResource implements AuthApi {
 
     private final io.github.patrickpraher.notenbank.security.CurrentUser user;
     private final ClaimService claims;
+    private final io.github.patrickpraher.notenbank.service.ShareService shares;
     private final Instance<OidcSession> session;
 
     @Context
     UriInfo uriInfo;
 
     public AuthResource(io.github.patrickpraher.notenbank.security.CurrentUser user, ClaimService claims,
-                        Instance<OidcSession> session) {
+                        io.github.patrickpraher.notenbank.service.ShareService shares, Instance<OidcSession> session) {
+        this.shares = shares;
         this.user = user;
         this.claims = claims;
         this.session = session;
@@ -40,6 +42,9 @@ public class AuthResource implements AuthApi {
         u.setEmail(user.email().orElse(null));
         u.setAuthEnabled(user.authEnabled());
         u.setUnclaimedPieces(user.authEnabled() ? claims.unclaimed() : 0L);
+        if (user.authEnabled()) {
+            shares.seen(u.getName()); // others can share with this user from now on (#34)
+        }
         return u;
     }
 

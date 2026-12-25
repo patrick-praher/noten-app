@@ -16,6 +16,7 @@
 .split { align-self: flex-start; margin-top: -4px; }
 
 .analyse { align-self: flex-start; }
+.mb-link { font-size: 0.875rem; min-height: 48px; display: inline-flex; align-items: center; }
 .suggestions { margin: 0 0 16px; padding: 8px 12px; border-radius: 12px; background: var(--mat-sys-secondary-container);
   color: var(--mat-sys-on-secondary-container);
   h2 { margin: 4px 0; font: var(--mat-sys-title-small); }
@@ -30,3 +31,9 @@
 @media (max-width: 600px) {
   .suggestions li { grid-template-columns: 1fr auto auto; .field { grid-column: 1 / -1; } .source { grid-column: 1; } }
 }
+
+/* sharing (#34) */
+fieldset.fields { border: 0; margin: 0; padding: 0; min-width: 0; }
+fieldset.read-only { pointer-events: none; }
+.shared-by { display: flex; align-items: center; gap: 8px; margin: 8px 16px 0; color: var(--mat-sys-on-surface-variant); }
+.head .on { color: var(--mat-sys-primary); }

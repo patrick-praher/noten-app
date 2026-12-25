@@ -96,7 +96,7 @@ export class ChordEditor {
     input.value = '';
     if (!file) return;
     if (file.size > 200_000) {
-      this.snack.open('Die Datei ist zu groß für ein Lied', 'OK', { duration: 5000 });
+      this.snack.open($localize`Die Datei ist zu groß für ein Lied`, 'OK', { duration: 5000 });
       return;
     }
     this.text.set(await file.text());
@@ -127,12 +127,13 @@ export class ChordEditor {
       }
       const id: string = pieceId;
       await firstValueFrom(this.sheetsApi.saveChordSheet({ pieceId: id, chordSheetInput: { source: chordPro } }));
-      this.snack.open('Gespeichert', undefined, { duration: 2000 });
+      this.snack.open($localize`Gespeichert`, undefined, { duration: 2000 });
       void this.router.navigate(['/pieces', id, 'chords']);
     } catch (e) {
       this.saving.set(false);
       const problem = (e as HttpErrorResponse).error as Problem | undefined;
-      this.snack.open(`Fehler: ${problem?.detail ?? (e as Error).message}`, 'OK', { duration: 8000 });
+      this.snack.open($localize`Fehler: ${problem?.detail ?? (e as Error).message}:detail:`,
+ 'OK', { duration: 8000 });
     }
   }
 }

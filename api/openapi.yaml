@@ -32,6 +32,30 @@ tags:
       directly; the others wait until the user accepts or rejects them.
   - name: Jobs
     description: Background work such as metadata extraction
+  - name: Settings
+    description: |
+      How a user views pieces: settings per piece (transposition, capo, last page, display mode …)
+      and defaults for all pieces. Pedal key bindings stay on the device.
+  - name: Annotations
+    description: Drawings on sheet pages per user and piece (pen, highlighter, text, stamps) in layers.
+  - name: Sharing
+    description: |
+      Pieces, setlists or the whole library shared with other users (#34), to view or to edit.
+      Users can be picked once they have logged in. Annotations, view settings, favourites and
+      "last played" stay per user; only the owner deletes or shares.
+  - name: Band
+    description: |
+      Band mode (#35): a leader's piece and page are followed live by other tablets, and a phone
+      can turn the leader's pages. Sessions are made here; the live part is the WebSocket
+      `/api/v1/band/sessions/{code}/live?role=leader|follower|remote`, see docs/BAND.md.
+  - name: Media
+    description: Recordings and YouTube videos attached to a piece for playing along (hand-written resource for upload and streaming).
+  - name: Library
+    description: Backup of the whole library as a ZIP file, and importing such a file.
+  - name: Collections
+    description: Saved library searches (smart collections) of a user
+  - name: Setlists
+    description: Ordered lists of pieces for a gig, rehearsal or service, played one after another
   - name: Auth
     description: |
       Login via OpenID Connect (e.g. Synology SSO Server). The backend runs the authorization
@@ -56,6 +80,9 @@ paths:
         - { name: key, in: query, schema: { type: string } }
         - { name: yearFrom, in: query, schema: { type: integer, format: int32 } }
         - { name: yearTo, in: query, schema: { type: integer, format: int32 } }
+        - { name: favourite, in: query, description: Only favourites, schema: { type: boolean } }
+        - { name: played, in: query, description: Only pieces that were played at least once, schema: { type: boolean } }
+        - { name: shared, in: query, description: 'true: only pieces others share with the user, false: only the own ones; missing: both', schema: { type: boolean } }
         - name: sort
           in: query
           schema: { $ref: '#/components/schemas/PieceSort' }
@@ -145,11 +172,98 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Piece' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
     delete:
       tags: [Pieces]
       operationId: deletePiece
+      summary: Delete the piece (only its owner)
+      responses:
+        '204': { description: Deleted }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /pieces/{pieceId}/favourite:
+    parameters:
+      - $ref: '#/components/parameters/PieceId'
+    put:
+      tags: [Pieces]
+      operationId: addFavourite
+      summary: Mark the piece as a favourite (does not change its version)
+      responses:
+        '204': { description: Marked }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Pieces]
+      operationId: removeFavourite
+      responses:
+        '204': { description: Unmarked }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /pieces/{pieceId}/played:
+    parameters:
+      - $ref: '#/components/parameters/PieceId'
+    post:
+      tags: [Pieces]
+      operationId: recordPlayed
+      summary: The piece was opened for playing now (for "recently played"; does not change its version)
+      responses:
+        '204': { description: Recorded }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /collections:
+    get:
+      tags: [Collections]
+      operationId: listCollections
+      summary: The user's saved searches, by name
+      responses:
+        '200':
+          description: The collections
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Collection' }
+    post:
+      tags: [Collections]
+      operationId: createCollection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CollectionInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Collection' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /collections/{collectionId}:
+    parameters:
+      - { name: collectionId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [Collections]
+      operationId: updateCollection
+      summary: Rename it or change its search
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CollectionInput' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Collection' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Collections]
+      operationId: deleteCollection
       responses:
         '204': { description: Deleted }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -218,6 +332,588 @@ paths:
               schema: { $ref: '#/components/schemas/Job' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /pieces/{pieceId}/musicbrainz:
+    parameters:
+      - $ref: '#/components/parameters/PieceId'
+    get:
+      tags: [Metadata]
+      operationId: searchMusicBrainz
+      summary: Recordings in MusicBrainz that may be this piece, best first
+      description: |
+        Asks musicbrainz.org (at most one request per second, results cached for a day). Title
+        and artist default to the piece's title and its first artist, or else its first composer.
+      parameters:
+        - name: title
+          in: query
+          schema: { type: string, maxLength: 300 }
+        - name: artist
+          in: query
+          schema: { type: string, maxLength: 200 }
+      responses:
+        '200':
+          description: Matches (empty when nothing was found)
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/MusicBrainzMatch' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/Upstream' }
+
+  /pieces/{pieceId}/musicbrainz/{recordingId}:
+    parameters:
+      - $ref: '#/components/parameters/PieceId'
+      - name: recordingId
+        in: path
+        required: true
+        description: MBID of the recording the user picked
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Metadata]
+      operationId: useMusicBrainzMatch
+      summary: Take suggestions from a MusicBrainz recording
+      description: |
+        Links the piece to the recording and turns its title, artists, first release year,
+        genres and tags (and composers and lyricists of its work) into pending suggestions,
+        which the user accepts or rejects as usual. Earlier rejected suggestions stay rejected.
+      responses:
+        '200':
+          description: All suggestions of the piece
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/MetadataSuggestion' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/Upstream' }
+
+  /pieces/{pieceId}/media:
+    parameters:
+      - $ref: '#/components/parameters/PieceId'
+    get:
+      tags: [Media]
+      operationId: listMedia
+      summary: Recordings and videos of a piece, in the order they were added
+      responses:
+        '200':
+          description: Media
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PieceMedia' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Media]
+      operationId: uploadAudio
+      summary: Attach an audio file (MP3, M4A/AAC, OGG, WAV; detected from the content)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+                title: { type: string, maxLength: 200, description: Defaults to the file name }
+      responses:
+        '201':
+          description: Attached
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PieceMedia' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '415': { $ref: '#/components/responses/BadRequest' }
+
+  /pieces/{pieceId}/media/links:
+    parameters:
+      - $ref: '#/components/parameters/PieceId'
+    post:
+      tags: [Media]
+      operationId: addVideoLink
+      summary: Attach a YouTube video by its link
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VideoLinkInput' }
+      responses:
+        '201':
+          description: Attached
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PieceMedia' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /pieces/{pieceId}/media/{mediaId}:
+    parameters:
+      - $ref: '#/components/parameters/PieceId'
+      - $ref: '#/components/parameters/MediaId'
+    delete:
+      tags: [Media]
+      operationId: deleteMedia
+      summary: Remove a recording or video
+      responses:
+        '204': { description: Removed }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /pieces/{pieceId}/media/{mediaId}/content:
+    parameters:
+      - $ref: '#/components/parameters/PieceId'
+      - $ref: '#/components/parameters/MediaId'
+    get:
+      tags: [Media]
+      operationId: streamAudio
+      summary: The audio file; supports Range requests so the player can seek
+      responses:
+        '200':
+          description: Audio
+          content:
+            audio/*:
+              schema: { type: string, format: binary }
+        '206':
+          description: Part of the audio
+          content:
+            audio/*:
+              schema: { type: string, format: binary }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /pieces/{pieceId}/settings:
+    parameters:
+      - $ref: '#/components/parameters/PieceId'
+    get:
+      tags: [Settings]
+      operationId: getPieceSettings
+      summary: The user's view settings for this piece (all empty when never saved)
+      responses:
+        '200':
+          description: Settings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PieceSettings' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Settings]
+      operationId: savePieceSettings
+      summary: Replace the user's view settings for this piece (last write wins)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PieceSettings' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PieceSettings' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /pieces/{pieceId}/annotations:
+    parameters:
+      - $ref: '#/components/parameters/PieceId'
+    get:
+      tags: [Annotations]
+      operationId: getAnnotations
+      summary: The user's layers and drawings on all pages of this piece
+      responses:
+        '200':
+          description: Annotations (no layers and pages when never drawn)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Annotations' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /pieces/{pieceId}/annotations/layers:
+    parameters:
+      - $ref: '#/components/parameters/PieceId'
+    put:
+      tags: [Annotations]
+      operationId: saveAnnotationLayers
+      summary: Replace the layers (names, visibility, order); drawings of removed layers are deleted
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              maxItems: 20
+              items: { $ref: '#/components/schemas/AnnotationLayer' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/AnnotationLayer' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /pieces/{pieceId}/annotations/pages/{page}:
+    parameters:
+      - $ref: '#/components/parameters/PieceId'
+      - name: page
+        in: path
+        required: true
+        description: Page of the piece, counted from 0 over all its files
+        schema: { type: integer, format: int32, minimum: 0, maximum: 9999 }
+    put:
+      tags: [Annotations]
+      operationId: saveAnnotationPage
+      summary: Replace the drawings on one page (last write wins); no items removes the page
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AnnotationPage' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AnnotationPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /library/export:
+    get:
+      tags: [Library]
+      operationId: exportLibrary
+      summary: The user's whole library as a ZIP file (sheets, metadata, chord texts, settings, annotations, setlists, collections)
+      description: |
+        The ZIP contains `notenbank-export.json` (schema LibraryExport) and every sheet file once
+        as `files/<sha256>`. The format is versioned; importing accepts version 1.
+      responses:
+        '200':
+          description: ZIP file
+          headers:
+            Content-Disposition: { schema: { type: string }, description: 'attachment; filename="notenbank-<date>.zip"' }
+          content:
+            application/zip:
+              schema: { type: string, format: binary }
+
+  /library/manifest:
+    get:
+      tags: [Library]
+      operationId: getLibraryManifest
+      summary: Only the manifest of an export (notenbank-export.json, without the sheet files)
+      responses:
+        '200':
+          description: Manifest
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LibraryExport' }
+
+  /library/import:
+    post:
+      tags: [Library]
+      operationId: importLibrary
+      summary: Add the content of an export ZIP to the user's library
+      description: |
+        Pieces get new ids; setlists and settings follow them. A piece whose first file (or, for a
+        chord sheet, title and text) is already in the library is skipped and its setlist
+        entries point to the existing piece. Setlists and collections with the same name and
+        content are skipped too, preferences are only taken when none are saved yet.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200':
+          description: What was added
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LibraryImportResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '413': { $ref: '#/components/responses/BadRequest' }
+
+  /band/sessions:
+    post:
+      tags: [Band]
+      operationId: createBandSession
+      summary: Start a band session; the caller becomes its leader
+      responses:
+        '201':
+          description: The session
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BandSession' }
+
+  /band/sessions/{code}:
+    parameters:
+      - name: code
+        in: path
+        required: true
+        schema: { type: string, pattern: '^[A-Za-z0-9]{6}$' }
+    get:
+      tags: [Band]
+      operationId: getBandSession
+      summary: Whether a session exists and who is in it, before joining
+      responses:
+        '200':
+          description: The session
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BandSession' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Band]
+      operationId: endBandSession
+      summary: End a session; only the leader sees it (others get 404), everybody is disconnected
+      responses:
+        '204': { description: Ended }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /me/preferences:
+    get:
+      tags: [Settings]
+      operationId: getPreferences
+      summary: Defaults for viewing pieces (all empty when never saved)
+      responses:
+        '200':
+          description: Preferences
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserPreferences' }
+    put:
+      tags: [Settings]
+      operationId: savePreferences
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserPreferences' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserPreferences' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /setlists:
+    get:
+      tags: [Setlists]
+      operationId: listSetlists
+      summary: All setlists of the user, upcoming dates first, then undated by name
+      responses:
+        '200':
+          description: The setlists
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/SetlistSummary' }
+    post:
+      tags: [Setlists]
+      operationId: createSetlist
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SetlistInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Setlist' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /setlists/{setlistId}:
+    parameters:
+      - $ref: '#/components/parameters/SetlistId'
+    get:
+      tags: [Setlists]
+      operationId: getSetlist
+      responses:
+        '200':
+          description: The setlist with its entries in order
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Setlist' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Setlists]
+      operationId: updateSetlist
+      summary: Replace name, date and entries (rename, reorder, add, remove)
+      description: |
+        Optimistic locking like pieces: send the setlist's `version` in `If-Match`.
+        Entries keep their id when it is sent back, so per-entry settings survive a reorder.
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SetlistInput' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Setlist' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [Setlists]
+      operationId: deleteSetlist
+      summary: Delete the setlist (the pieces stay; only its owner)
+      responses:
+        '204': { description: Deleted }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /setlists/{setlistId}/entries:
+    parameters:
+      - $ref: '#/components/parameters/SetlistId'
+    post:
+      tags: [Setlists]
+      operationId: appendToSetlist
+      summary: Add pieces at the end
+      description: Needs no version, so pieces can be added from the library or the viewer at any time.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SetlistAppend' }
+      responses:
+        '200':
+          description: The setlist with the new entries
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Setlist' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /setlists/{setlistId}/shares:
+    parameters:
+      - $ref: '#/components/parameters/SetlistId'
+    get:
+      tags: [Sharing]
+      operationId: getSetlistShares
+      summary: Who the setlist is shared with (only its owner)
+      responses:
+        '200':
+          description: Users and their permission
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ShareGrant' } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Sharing]
+      operationId: saveSetlistShares
+      summary: Replace who the setlist is shared with
+      description: |
+        Its pieces can be viewed by everyone the setlist is shared with; EDIT lets them change the
+        setlist (name, date, order, add pieces they can see).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: array, maxItems: 200, items: { $ref: '#/components/schemas/ShareGrant' } }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ShareGrant' } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /pieces/{pieceId}/shares:
+    parameters:
+      - $ref: '#/components/parameters/PieceId'
+    get:
+      tags: [Sharing]
+      operationId: getPieceShares
+      summary: Who the piece is shared with directly (only its owner)
+      responses:
+        '200':
+          description: Users and their permission
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ShareGrant' } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Sharing]
+      operationId: savePieceShares
+      summary: Replace who the piece is shared with
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: array, maxItems: 200, items: { $ref: '#/components/schemas/ShareGrant' } }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ShareGrant' } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /shares/library:
+    get:
+      tags: [Sharing]
+      operationId: getLibraryShares
+      summary: Who the user's whole library is shared with
+      responses:
+        '200':
+          description: Users and their permission
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ShareGrant' } }
+    put:
+      tags: [Sharing]
+      operationId: saveLibraryShares
+      summary: Replace who the whole library (all pieces, also future ones) is shared with
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: array, maxItems: 200, items: { $ref: '#/components/schemas/ShareGrant' } }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ShareGrant' } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /users:
+    get:
+      tags: [Sharing]
+      operationId: listUsers
+      summary: Other users to share with (everyone who has logged in), by name
+      responses:
+        '200':
+          description: Users
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/UserRef' } }
+
   /jobs/{jobId}:
     parameters:
       - name: jobId
@@ -271,11 +967,36 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /pieces/{pieceId}/chordsheet/tuning:
+    parameters:
+      - $ref: '#/components/parameters/PieceId'
+    put:
+      tags: [ChordSheets]
+      operationId: setChordSheetTuning
+      summary: Set the instrument tuning the chord diagrams of this song are drawn for
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tuning]
+              properties:
+                tuning: { $ref: '#/components/schemas/Tuning' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChordSheet' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /pieces/import:
     post:
       tags: [Import]
       operationId: importFiles
-      summary: Upload PDF or image files; every file becomes a piece
+      summary: Upload PDF, image (PNG, JPEG) or MusicXML (.musicxml, .mxl) files; every file becomes a piece
       requestBody:
         required: true
         content:
@@ -498,6 +1219,16 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    SetlistId:
+      name: setlistId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    MediaId:
+      name: mediaId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
     FileId:
       name: fileId
       in: path
@@ -522,6 +1253,16 @@ components:
           schema: { $ref: '#/components/schemas/Problem' }
     Conflict:
       description: Version conflict or duplicate
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: Shared with the user, but not for this (only viewing, or only the owner may)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Upstream:
+      description: An outside service (MusicBrainz) did not answer or is switched off
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -595,10 +1336,15 @@ components:
             createdAt: { type: string, format: date-time }
             updatedAt: { type: string, format: date-time }
             lastPlayedAt: { type: string, format: date-time }
+            favourite: { type: boolean, description: Per user }
+            access: { $ref: '#/components/schemas/Access' }
+            ownerName: { type: string, readOnly: true, description: Who shares it with the user; empty for the own }
+            shared: { type: boolean, readOnly: true, description: 'Own piece: shared with someone (directly, its setlist or the whole library)' }
+            musicBrainzId: { type: string, format: uuid, readOnly: true, description: The MusicBrainz recording the metadata was taken from (#24) }
 
     PieceSummary:
       type: object
-      required: [id, title, type]
+      required: [id, title, type, favourite]
       properties:
         id: { type: string, format: uuid }
         type: { $ref: '#/components/schemas/PieceType' }
@@ -614,6 +1360,11 @@ components:
           description: First sheet file, used for the thumbnail
           type: string
           format: uuid
+        favourite: { type: boolean }
+        lastPlayedAt: { type: string, format: date-time }
+        access: { $ref: '#/components/schemas/Access' }
+        ownerName: { type: string, readOnly: true, description: Who shares it with the user; empty for the own }
+        shared: { type: boolean, readOnly: true, description: 'Own piece: shared with someone (directly, its setlist or the whole library)' }
 
     PiecePage:
       type: object
@@ -662,10 +1413,18 @@ components:
 
     ChordSheet:
       type: object
-      required: [source, updatedAt]
+      required: [source, tuning, updatedAt]
       properties:
         source: { type: string }
+        tuning: { $ref: '#/components/schemas/Tuning' }
         updatedAt: { type: string, format: date-time }
+
+    Tuning:
+      description: |
+        Instrument and tuning for chord diagrams. HALF_STEP_DOWN shows standard shapes a half step
+        higher (they sound as written); UKULELE is G C E A.
+      type: string
+      enum: [STANDARD, DROP_D, DADGAD, OPEN_G, HALF_STEP_DOWN, UKULELE]
 
     SplitPart:
       type: object
@@ -751,6 +1510,420 @@ components:
       properties:
         updated: { type: integer, format: int32, description: Pieces that actually changed }
 
+    DisplayMode:
+      description: 'Sheet music layout: auto (portrait 1 page, landscape 2), one page, two pages, page width'
+      type: string
+      enum: [auto, single, double, width]
+
+    PieceSettings:
+      description: Missing values mean "use the default".
+      type: object
+      properties:
+        transpose: { type: integer, format: int32, minimum: -11, maximum: 11, description: Semitones (chord sheets) }
+        capo: { type: integer, format: int32, minimum: 0, maximum: 11, description: Capo fret; empty = as written in the song }
+        accidentals: { type: string, enum: [auto, sharp, flat] }
+        strum: { type: string, maxLength: 64, description: 'Strumming pattern; missing = the song''s own; empty string = none' }
+        lastPage: { type: integer, format: int32, minimum: 0, description: First page shown when the piece was left (0-based) }
+        displayMode: { $ref: '#/components/schemas/DisplayMode' }
+        fontSize: { type: number, format: float, minimum: 0.5, maximum: 4, description: Chord sheet text size in rem }
+        scrollDuration: { type: integer, format: int32, minimum: 10, maximum: 3600, description: 'Auto-scroll: seconds from top to bottom' }
+        halfPage: { type: boolean, description: 'Half-page turns: the top half of the next page comes first' }
+        simplify: { type: boolean, description: 'Chord sheets: simple chords for beginners (Cmaj9 → C, Am7 → Am)' }
+        crop: { $ref: '#/components/schemas/Crop' }
+        bookmarks:
+          type: array
+          maxItems: 200
+          items: { $ref: '#/components/schemas/Bookmark' }
+        links:
+          description: Jump marks (repeats, D.C./D.S., coda)
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/LinkPoint' }
+        rotations:
+          description: |
+            Pages shown turned (#75); pages not listed are shown as stored. Crop, drawings and jump
+            marks of a turned page are in the turned page's units.
+          type: array
+          maxItems: 2000
+          items: { $ref: '#/components/schemas/PageRotation' }
+        brightness: { type: number, format: float, minimum: 0.5, maximum: 1.5, description: 'Sheet pages: 1 = as stored' }
+        contrast: { type: number, format: float, minimum: 0.5, maximum: 2, description: 'Sheet pages: 1 = as stored' }
+        updatedAt: { type: string, format: date-time, readOnly: true, description: Empty when never saved }
+
+    PageRotation:
+      type: object
+      required: [page, angle]
+      properties:
+        page: { type: integer, format: int32, minimum: 0, maximum: 9999, description: 0-based page of the piece }
+        angle: { type: integer, format: int32, minimum: 90, maximum: 270, multipleOf: 90, description: 'Clockwise, in degrees: 90, 180 or 270' }
+
+    UserPreferences:
+      description: Defaults for all pieces. Missing values mean "built-in default".
+      type: object
+      properties:
+        displayMode: { $ref: '#/components/schemas/DisplayMode' }
+        autoFullscreen: { type: boolean }
+        chordFontSize: { type: number, format: float, minimum: 0.5, maximum: 4 }
+        chordColumns: { type: integer, format: int32, minimum: 1, maximum: 2 }
+        diagrams: { type: string, enum: ['off', guitar, piano] }
+        largeDiagrams: { type: boolean }
+        leftHanded: { type: boolean, description: Chord diagrams mirrored for left-handed players }
+        easyF: { type: boolean, description: 'The capo suggestion counts F as an easy (open) shape; missing = true' }
+        nightMode: { type: boolean, description: Sheet music inverted (light on dark) }
+        updatedAt: { type: string, format: date-time, readOnly: true, description: Empty when never saved }
+
+    Bookmark:
+      type: object
+      required: [name, page]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        page: { type: integer, format: int32, minimum: 0, description: 0-based page of the piece }
+
+    LinkPoint:
+      description: |
+        A jump mark: tapping it (or the pedal, see the viewer) goes to the target. Positions are
+        parts of the whole page (before cropping), 0 = left/top.
+      type: object
+      required: [page, x, y, targetPage, targetY]
+      properties:
+        page: { type: integer, format: int32, minimum: 0 }
+        x: { type: number, format: float, minimum: 0, maximum: 1 }
+        y: { type: number, format: float, minimum: 0, maximum: 1 }
+        targetPage: { type: integer, format: int32, minimum: 0 }
+        targetY: { type: number, format: float, minimum: 0, maximum: 1 }
+        label: { type: string, maxLength: 40, description: 'e.g. "D.S.", "Coda"' }
+        pass:
+          description: 'The pedal follows it the n-th time the page is left forward (D.S. al Coda: the D.S. 1, "To Coda" 2); missing = 1'
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 3
+
+    Annotations:
+      type: object
+      required: [layers, pages]
+      properties:
+        layers:
+          type: array
+          items: { $ref: '#/components/schemas/AnnotationLayer' }
+        pages:
+          type: array
+          items: { $ref: '#/components/schemas/AnnotationPage' }
+
+    AnnotationLayer:
+      type: object
+      required: [id, name, visible]
+      properties:
+        id: { type: string, minLength: 1, maxLength: 40 }
+        name: { type: string, minLength: 1, maxLength: 60 }
+        visible: { type: boolean }
+
+    AnnotationPage:
+      type: object
+      required: [page, items]
+      properties:
+        page: { type: integer, format: int32, minimum: 0, maximum: 9999 }
+        items:
+          type: array
+          maxItems: 2000
+          items: { $ref: '#/components/schemas/Annotation' }
+        updatedAt: { type: string, format: date-time, readOnly: true }
+
+    Annotation:
+      description: |
+        One drawing on a page. Coordinates are in page units: the whole page (before cropping)
+        is 1000 wide, y runs down in the same unit. Pen points carry the pen pressure (0–1).
+      type: object
+      required: [id, layer, kind]
+      properties:
+        id: { type: string, minLength: 1, maxLength: 40 }
+        layer: { type: string, minLength: 1, maxLength: 40 }
+        kind: { $ref: '#/components/schemas/AnnotationKind' }
+        color: { type: string, pattern: '^#[0-9a-fA-F]{6}$' }
+        width: { type: number, format: float, minimum: 0.2, maximum: 100, description: Stroke width or text size in page units }
+        points:
+          description: 'PEN: x, y, pressure, x, y, pressure …; HIGHLIGHTER: x, y, x, y …'
+          type: array
+          maxItems: 15000
+          items: { type: number, format: float }
+        x: { type: number, format: float, description: 'TEXT/STAMP: left/centre position' }
+        y: { type: number, format: float, description: 'TEXT/STAMP: baseline position' }
+        text: { type: string, maxLength: 200, description: 'TEXT: the text; STAMP: the symbol' }
+
+    AnnotationKind:
+      type: string
+      enum: [PEN, HIGHLIGHTER, TEXT, STAMP]
+
+    LibraryExport:
+      description: |
+        `notenbank-export.json`, the manifest of a library export (format version 1). Ids are
+        those of the exporting library and only link the parts of the file to each other.
+      type: object
+      required: [format, version, exportedAt, pieces, setlists, collections]
+      properties:
+        format: { type: string, enum: [notenbank-library] }
+        version: { type: integer, format: int32, minimum: 1, maximum: 1 }
+        exportedAt: { type: string, format: date-time }
+        pieces:
+          type: array
+          items: { $ref: '#/components/schemas/ExportedPiece' }
+        setlists:
+          type: array
+          items: { $ref: '#/components/schemas/ExportedSetlist' }
+        collections:
+          type: array
+          items: { $ref: '#/components/schemas/CollectionInput' }
+        preferences: { $ref: '#/components/schemas/UserPreferences' }
+
+    ExportedPiece:
+      allOf:
+        - $ref: '#/components/schemas/PieceInput'
+        - type: object
+          required: [id, files]
+          properties:
+            id: { type: string, format: uuid }
+            favourite: { type: boolean }
+            lastPlayedAt: { type: string, format: date-time }
+            musicBrainzId: { type: string, format: uuid }
+            files:
+              type: array
+              items: { $ref: '#/components/schemas/ExportedFile' }
+            chordSheet: { $ref: '#/components/schemas/ExportedChordSheet' }
+            settings: { $ref: '#/components/schemas/PieceSettings' }
+            annotations: { $ref: '#/components/schemas/Annotations' }
+            media:
+              type: array
+              items: { $ref: '#/components/schemas/ExportedMedia' }
+
+    ExportedMedia:
+      description: A recording (content is `files/<sha256>` in the ZIP) or a YouTube video.
+      type: object
+      required: [kind, title]
+      properties:
+        kind: { type: string, enum: [AUDIO, YOUTUBE] }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        sha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        mimeType: { type: string, enum: [audio/mpeg, audio/mp4, audio/ogg, audio/wav] }
+        videoId: { type: string, pattern: '^[A-Za-z0-9_-]{11}$' }
+        start: { type: integer, format: int32, minimum: 0 }
+
+    ExportedFile:
+      description: A sheet file; its content is `files/<sha256>` in the ZIP.
+      type: object
+      required: [sha256, filename, mimeType]
+      properties:
+        sha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        filename: { type: string, minLength: 1, maxLength: 500 }
+        mimeType: { type: string, enum: [application/pdf, image/png, image/jpeg] }
+        firstPage: { type: integer, format: int32, minimum: 1 }
+        lastPage: { type: integer, format: int32, minimum: 1 }
+
+    ExportedChordSheet:
+      type: object
+      required: [source]
+      properties:
+        source: { type: string, minLength: 1, maxLength: 200000 }
+        tuning: { $ref: '#/components/schemas/Tuning' }
+
+    ExportedSetlist:
+      type: object
+      required: [name, entries]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        date: { type: string, format: date }
+        entries:
+          type: array
+          items:
+            type: object
+            required: [pieceId]
+            properties:
+              pieceId: { type: string, format: uuid, description: Id of a piece in this file }
+              notes: { type: string, maxLength: 500 }
+
+    BandSession:
+      type: object
+      required: [code, leaderOnline, followers, remotes, mine]
+      properties:
+        code: { type: string, description: '6 characters without look-alikes (no 0/O, 1/I/L)' }
+        leaderOnline: { type: boolean }
+        followers: { type: integer, format: int32 }
+        remotes: { type: integer, format: int32 }
+        mine: { type: boolean, description: The caller is the leader }
+
+    PieceMedia:
+      type: object
+      required: [id, kind, title, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [AUDIO, YOUTUBE] }
+        title: { type: string }
+        mimeType: { type: string, description: 'AUDIO: audio/mpeg, audio/mp4, audio/ogg or audio/wav' }
+        size: { type: integer, format: int64 }
+        sha256: { type: string, description: AUDIO only }
+        videoId: { type: string, pattern: '^[A-Za-z0-9_-]{11}$', description: YOUTUBE only }
+        start: { type: integer, format: int32, minimum: 0, description: 'YOUTUBE: start in seconds (from t= in the link)' }
+        createdAt: { type: string, format: date-time }
+
+    VideoLinkInput:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+          maxLength: 500
+          description: youtube.com/watch?v=…, youtu.be/…, youtube.com/shorts/… or a bare video id; t= is kept as start
+        title: { type: string, maxLength: 200 }
+
+    LibraryImportResult:
+      type: object
+      required: [pieces, skippedPieces, setlists, collections, warnings]
+      properties:
+        pieces: { type: integer, format: int32, description: Pieces added }
+        skippedPieces: { type: integer, format: int32, description: Pieces already in the library }
+        setlists: { type: integer, format: int32 }
+        collections: { type: integer, format: int32 }
+        preferences: { type: boolean, description: Preferences were taken over }
+        warnings:
+          type: array
+          items: { type: string }
+
+    Crop:
+      description: Margins cut off every page of a piece, as parts of the page width/height
+      type: object
+      required: [top, right, bottom, left]
+      properties:
+        top: { type: number, format: float, minimum: 0, maximum: 0.4 }
+        right: { type: number, format: float, minimum: 0, maximum: 0.4 }
+        bottom: { type: number, format: float, minimum: 0, maximum: 0.4 }
+        left: { type: number, format: float, minimum: 0, maximum: 0.4 }
+
+    CollectionFilter:
+      description: A library search as in listPieces; missing values mean "any".
+      type: object
+      properties:
+        q: { type: string, maxLength: 200 }
+        type: { $ref: '#/components/schemas/PieceType' }
+        instrument: { $ref: '#/components/schemas/Instrument' }
+        artist: { type: string, maxLength: 300 }
+        composer: { type: string, maxLength: 300 }
+        genre: { type: string, maxLength: 100 }
+        tag: { type: string, maxLength: 100 }
+        key: { type: string, maxLength: 4 }
+        yearFrom: { type: integer, format: int32 }
+        yearTo: { type: integer, format: int32 }
+        favourite: { type: boolean }
+        played: { type: boolean }
+        shared: { type: boolean, description: 'true: only pieces shared with the user, false: only the own' }
+        sort: { $ref: '#/components/schemas/PieceSort' }
+
+    CollectionInput:
+      type: object
+      required: [name, filter]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        filter: { $ref: '#/components/schemas/CollectionFilter' }
+
+    Collection:
+      allOf:
+        - $ref: '#/components/schemas/CollectionInput'
+        - type: object
+          required: [id]
+          properties:
+            id: { type: string, format: uuid }
+
+    SetlistSummary:
+      type: object
+      required: [id, name, entryCount, version, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        date: { type: string, format: date, description: Day of the gig or rehearsal }
+        entryCount: { type: integer, format: int32 }
+        version: { type: integer, format: int64 }
+        updatedAt: { type: string, format: date-time }
+        access: { $ref: '#/components/schemas/Access' }
+        ownerName: { type: string, readOnly: true, description: Who shares it with the user; empty for the own }
+        shared: { type: boolean, readOnly: true, description: Own setlist shared with someone }
+
+    Setlist:
+      type: object
+      required: [id, name, entries, version, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        date: { type: string, format: date }
+        version: { type: integer, format: int64 }
+        updatedAt: { type: string, format: date-time }
+        access: { $ref: '#/components/schemas/Access' }
+        ownerName: { type: string, readOnly: true, description: Who shares it with the user; empty for the own }
+        shared: { type: boolean, readOnly: true, description: Own setlist shared with someone }
+        entries:
+          type: array
+          items: { $ref: '#/components/schemas/SetlistEntry' }
+
+    Access:
+      type: string
+      readOnly: true
+      description: 'What the user may do: OWNER everything, EDIT change it (not delete or share), VIEW only look'
+      enum: [OWNER, EDIT, VIEW]
+
+    SharePermission:
+      type: string
+      enum: [VIEW, EDIT]
+
+    ShareGrant:
+      type: object
+      required: [userId, permission]
+      properties:
+        userId: { type: string, minLength: 1, maxLength: 255 }
+        name: { type: string, readOnly: true }
+        permission: { $ref: '#/components/schemas/SharePermission' }
+
+    UserRef:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string }
+        name: { type: string }
+
+    SetlistEntry:
+      type: object
+      required: [id, piece]
+      properties:
+        id: { type: string, format: uuid }
+        piece: { $ref: '#/components/schemas/PieceSummary' }
+        notes: { type: string, description: 'Note for this performance, e.g. "nur 2 Strophen"' }
+
+    SetlistInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        date: { type: string, format: date }
+        entries:
+          description: The complete list of entries in order (PUT replaces it; omitted = none).
+          type: array
+          maxItems: 500
+          items: { $ref: '#/components/schemas/SetlistEntryInput' }
+
+    SetlistEntryInput:
+      type: object
+      required: [pieceId]
+      properties:
+        id: { type: string, format: uuid, description: Existing entry to keep (its notes travel with it) }
+        pieceId: { type: string, format: uuid }
+        notes: { type: string, maxLength: 500 }
+
+    SetlistAppend:
+      type: object
+      required: [pieceIds]
+      properties:
+        pieceIds:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items: { type: string, format: uuid }
+
     MetadataField:
       type: string
       enum: [TITLE, SUBTITLE, ARTIST, COMPOSER, ARRANGER, LYRICIST, YEAR, KEY, TEMPO, TIME_SIGNATURE, GENRE, TAG]
@@ -758,7 +1931,20 @@ components:
     SuggestionSource:
       type: string
       description: Where a suggestion was found
-      enum: [PDF_INFO, FILENAME, TEXT_LAYER, CHORDPRO]
+      enum: [PDF_INFO, FILENAME, TEXT_LAYER, CHORDPRO, CHORD_ANALYSIS, MUSICBRAINZ, MUSICXML, OCR]
+
+    MusicBrainzMatch:
+      type: object
+      required: [recordingId, title, artists, score]
+      properties:
+        recordingId: { type: string, format: uuid }
+        title: { type: string }
+        artists: { type: array, items: { type: string } }
+        year: { type: integer, format: int32, description: Year of the first release }
+        release: { type: string, description: 'Title of a release with this recording (album, single)' }
+        lengthSeconds: { type: integer, format: int32 }
+        disambiguation: { type: string }
+        score: { type: integer, format: int32, minimum: 0, maximum: 100, description: How well MusicBrainz thinks it matches }
 
     MetadataSuggestion:
       type: object
@@ -783,7 +1969,10 @@ components:
         id: { type: string, format: uuid }
         type:
           type: string
-          enum: [EXTRACT_METADATA]
+          description: |
+            EXTRACT_METADATA: suggestions from the files. RECOGNIZE_TEXT: the text of all pages
+            (text layer, or OCR for scans) for the search, and suggestions from scanned first pages.
+          enum: [EXTRACT_METADATA, RECOGNIZE_TEXT]
         status:
           type: string
           enum: [QUEUED, RUNNING, DONE, FAILED]

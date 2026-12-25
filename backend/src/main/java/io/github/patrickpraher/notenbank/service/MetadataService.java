@@ -14,6 +14,7 @@ import io.github.patrickpraher.notenbank.metadata.Candidate;
 import io.github.patrickpraher.notenbank.metadata.Composers;
 import io.github.patrickpraher.notenbank.metadata.ExtractionInput;
 import io.github.patrickpraher.notenbank.metadata.MetadataExtractor;
+import io.github.patrickpraher.notenbank.metadata.MusicXml;
 import io.github.patrickpraher.notenbank.metadata.Values;
 import io.github.patrickpraher.notenbank.storage.FileStore;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -74,9 +75,15 @@ public class MetadataService {
         String owner = piece.owner;
 
         List<Candidate> candidates = new ArrayList<>();
+        MusicXml score = null;
+        if (file != null && FileType.isMusicXml(file.mimeType)) {
+            try (InputStream in = store.open(file.storageKey)) {
+                score = MusicXml.read(in);
+            }
+        }
         try (PDDocument pdf = file != null && file.isPdf() ? load(file) : null) {
             ExtractionInput input = new ExtractionInput(filename, pdf, file == null ? 1 : file.fromPage(), !part, chordPro,
-                    name -> Composers.isKnown(name) || PersonEntity.findByName(owner, name).isPresent());
+                    name -> Composers.isKnown(name) || PersonEntity.findByName(owner, name).isPresent(), score);
             for (MetadataExtractor extractor : extractors) {
                 try {
                     candidates.addAll(extractor.extract(input));
@@ -158,7 +165,7 @@ public class MetadataService {
     }
 
     /** New values become pending suggestions; known ones keep their status (a rejection stays). */
-    private static List<MetadataSuggestionEntity> store(PieceEntity piece, List<Candidate> merged) {
+    static List<MetadataSuggestionEntity> store(PieceEntity piece, List<Candidate> merged) {
         List<MetadataSuggestionEntity> existing = new ArrayList<>(MetadataSuggestionEntity.ofPiece(piece.id));
         for (Candidate c : merged) {
             MetadataSuggestionEntity known = existing.stream()
@@ -260,7 +267,7 @@ public class MetadataService {
 
     @Transactional
     public Piece accept(UUID pieceId, UUID suggestionId) {
-        PieceEntity piece = pieces.get(pieceId);
+        PieceEntity piece = pieces.editable(pieceId);
         MetadataSuggestionEntity s = suggestion(pieceId, suggestionId);
         apply(piece, s.field, s.value);
         s.status = Status.ACCEPTED;
@@ -270,12 +277,12 @@ public class MetadataService {
         }
         piece.touch();
         PieceEntity.getEntityManager().flush(); // increments the version the client needs for its next save
-        return PieceMapper.toApi(piece);
+        return pieces.api(piece);
     }
 
     @Transactional
     public void reject(UUID pieceId, UUID suggestionId) {
-        pieces.get(pieceId);
+        pieces.editable(pieceId);
         suggestion(pieceId, suggestionId).status = Status.REJECTED;
     }
 

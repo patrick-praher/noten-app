@@ -5,6 +5,7 @@ import io.github.patrickpraher.notenbank.api.model.PieceType;
 import io.github.patrickpraher.notenbank.domain.PieceEntity;
 import io.github.patrickpraher.notenbank.domain.SheetFileEntity;
 import io.github.patrickpraher.notenbank.security.CurrentUser;
+import io.github.patrickpraher.notenbank.metadata.MusicXml;
 import io.github.patrickpraher.notenbank.storage.FileStore;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
@@ -52,7 +53,7 @@ public class ImportService {
         Optional<FileType> type = FileType.detect(upload);
         if (type.isEmpty()) {
             item.setStatus(ImportItem.StatusEnum.REJECTED);
-            item.setMessage("Unsupported file type – only PDF, PNG and JPEG are accepted");
+            item.setMessage("Unsupported file type – only PDF, PNG, JPEG and MusicXML are accepted");
             return item;
         }
 
@@ -73,6 +74,11 @@ public class ImportService {
                 ThumbnailService.PdfInfo info = thumbnails.pdf(upload);
                 pageCount = info.pageCount();
                 thumb = info.thumbnail();
+            } else if (type.get().isMusicXml()) {
+                // checked here, so a broken score is rejected instead of failing in the viewer
+                MusicXml score = MusicXml.read(upload);
+                pageCount = 1;
+                thumb = thumbnails.score(score.title());
             } else {
                 pageCount = 1;
                 thumb = thumbnails.image(upload);
@@ -113,6 +119,7 @@ public class ImportService {
         item.setStatus(ImportItem.StatusEnum.CREATED);
         item.setPieceId(piece.id);
         item.setJobId(jobs.extractMetadataNow(piece).id); // suggestions, sure values filled in
+        jobs.recognizeText(piece); // text of all pages for the search, OCR for scans
         return item;
     }
 

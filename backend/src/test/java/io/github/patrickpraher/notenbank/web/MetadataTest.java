@@ -104,6 +104,22 @@ class MetadataTest {
     }
 
     @Test
+    void keyIsSuggestedFromTheChordsWhenNoneIsWritten() {
+        String pieceId = given().contentType(ContentType.JSON)
+                .body(Map.of("title", "Ohne Tonart", "type", "CHORD_SHEET"))
+                .post("/api/v1/pieces").then().statusCode(201).extract().path("id");
+        given().contentType(ContentType.JSON)
+                .body(Map.of("source", "[Am]Wenn der [Dm]Wind [E7]weht\n[Am]und der [F]Re[G]gen [C]fällt [E] [Am]\n"))
+                .put("/api/v1/pieces/" + pieceId + "/chordsheet").then().statusCode(200);
+        // a suggestion to confirm, not applied on its own
+        given().get("/api/v1/pieces/" + pieceId).then().body("key", is((Object) null));
+        given().get("/api/v1/pieces/" + pieceId + "/metadata-suggestions").then()
+                .body("find { it.field == 'KEY' }.value", is("Am"))
+                .body("find { it.field == 'KEY' }.source", is("CHORD_ANALYSIS"))
+                .body("find { it.field == 'KEY' }.status", is("PENDING"));
+    }
+
+    @Test
     void unknownJob() {
         given().get("/api/v1/jobs/00000000-0000-0000-0000-000000000000").then().statusCode(404);
     }

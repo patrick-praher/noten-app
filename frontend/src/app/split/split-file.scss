@@ -15,12 +15,18 @@
   .hit { display: block; padding: 0; border: 0; background: none; cursor: pointer; -webkit-touch-callout: none; user-select: none; }
   canvas { display: block; width: var(--tile); height: auto; background: white; box-shadow: var(--mat-sys-level1); border-radius: 4px; }
   &.start { border-color: var(--mat-sys-primary); border-left-width: 6px; }
-  .magnify { position: absolute; top: 4px; right: 4px; width: 32px; height: 32px; padding: 4px; border: 0; border-radius: 16px;
-             cursor: pointer; background: color-mix(in srgb, var(--mat-sys-surface-container-high) 85%, transparent);
-             color: var(--mat-sys-on-surface); mat-icon { font-size: 24px; width: 24px; height: 24px; } }
+  // 48 px to tap, the visible circle stays small so it covers less of the page
+  .magnify { position: absolute; top: 0; right: 0; width: 48px; height: 48px; padding: 8px; border: 0;
+             cursor: pointer; background: none; color: var(--mat-sys-on-surface);
+             mat-icon { font-size: 24px; width: 24px; height: 24px; padding: 4px; border-radius: 16px;
+                        background: color-mix(in srgb, var(--mat-sys-surface-container-high) 85%, transparent); } }
   .number { position: absolute; bottom: 4px; right: 6px; font: var(--mat-sys-label-small);
             background: var(--mat-sys-surface-container-high); padding: 0 4px; border-radius: 4px; }
   .badge { position: absolute; top: -8px; left: -10px; }
+  &.skipped canvas { opacity: 0.4; }
+  .skip { position: absolute; top: 40%; left: 50%; transform: translateX(-50%); white-space: nowrap; pointer-events: none;
+          font: var(--mat-sys-label-small); padding: 2px 6px; border-radius: 4px;
+          background: var(--mat-sys-surface-container-high); color: var(--mat-sys-on-surface-variant); }
 }
 .badge {
   display: inline-grid; place-items: center; min-width: 24px; height: 24px; border-radius: 12px;

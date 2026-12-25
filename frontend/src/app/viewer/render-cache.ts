@@ -23,7 +23,10 @@ export class RenderCache {
 
   /** Changing the box (resize, rotation, display mode) invalidates all rendered pages. */
   setBox(box: RenderBox): void {
-    const key = `${Math.round(box.width)}x${Math.round(box.height)}@${box.dpr}:${box.fitWidth}`;
+    const c = box.crop;
+    const crop = c ? `${c.top},${c.right},${c.bottom},${c.left}` : '';
+    const turned = [...(box.rotations ?? [])].map(([p, a]) => `${p}:${a}`).join(',');
+    const key = `${Math.round(box.width)}x${Math.round(box.height)}@${box.dpr}:${box.fitWidth}:${crop}:${turned}`;
     if (key !== this.boxKey) {
       this.boxKey = key;
       this.box = box;

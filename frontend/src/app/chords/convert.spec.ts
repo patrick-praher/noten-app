@@ -167,6 +167,18 @@ describe('convertToChordPro', () => {
     expect(result.meta).toEqual({ title: 'Lied', artist: 'Jemand', key: 'D' });
   });
 
+  it('turns a strumming line into a directive', () => {
+    expect(convertToChordPro('Strumming pattern: D DU UDU\n\nG\nla').chordPro).toBe('{x_strum: D DU UDU}\n\n[G]la\n');
+    expect(convertToChordPro('Schlagmuster: ab ab auf\n\nG\nla').chordPro).toBe('{comment: Schlagmuster: ab ab auf}\n\n[G]la\n');
+  });
+
+  it('reads strumming patterns of the song and of sections', () => {
+    const song = parseChordPro('{x_strum: D-DU-UDU}\n{start_of_chorus}\n{strum: D-D-D-D-}\n[G]la\n{end_of_chorus}\n[C]lu');
+    expect(song.meta['strum']).toBe('D-DU-UDU');
+    expect(song.sections[0].strum).toBe('D-D-D-D-');
+    expect(song.sections[1].strum).toBeUndefined();
+  });
+
   it('only ignores "no capo"', () => {
     expect(convertToChordPro('Capo: none\n\nG\nla').chordPro).toBe('{comment: Capo none}\n\n[G]la\n');
     expect(convertToChordPro('Capo: no capo\n\nG\nla').chordPro).toBe('[G]la\n');

@@ -11,13 +11,20 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { firstValueFrom } from 'rxjs';
 import {
-  Facets, FacetsService, Instrument, JobsService, JobStatusEnum, MetadataService, MetadataSuggestion,
+  Access, Facets, FacetsService, Instrument, JobsService, JobStatusEnum, MetadataService, MetadataSuggestion,
   MetadataSuggestionStatusEnum, Piece, PieceInput, PieceType,
   PiecesService, Problem, SheetFile,
 } from '../api';
 import {
   applyToDraft, autoAppliedSummary, FIELD_LABELS, markAccepted, openSuggestions, percent, SOURCE_LABELS, WEAK,
 } from './suggestions';
+import { MatDialog } from '@angular/material/dialog';
+import { MediaEditor } from '../shared/media-editor';
+import { MusicBrainzDialog, MusicBrainzDialogData } from './musicbrainz-dialog';
+import { OfflineToggle } from '../shared/offline-toggle';
+import { ShareDialog, ShareTarget } from '../shared/share-dialog';
+import { Auth } from '../auth/auth';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { ChipsField } from '../shared/chips-field';
 import { INSTRUMENT_LABELS, TYPE_LABELS } from '../shared/labels';
 import { fileUrl, thumbnailUrl } from '../shared/urls';
@@ -29,23 +36,33 @@ const KEYS = ['C', 'C#', 'Db', 'D', 'D#', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'G#',
   selector: 'app-piece-edit',
   imports: [
     RouterLink, FormsModule, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule,
-    MatSelectModule, MatSnackBarModule, MatProgressBarModule, ChipsField,
+    MatSelectModule, MatSnackBarModule, MatProgressBarModule, MatTooltipModule, ChipsField, OfflineToggle, MediaEditor,
   ],
   templateUrl: './piece-edit.html',
   styleUrl: './piece-edit.scss',
 })
 export class PieceEdit {
+  readonly acceptLabel = (s: MetadataSuggestion) => $localize`${FIELD_LABELS[s.field]}:field: ${s.value}:value: übernehmen`;
+  readonly rejectLabel = (s: MetadataSuggestion) => $localize`${FIELD_LABELS[s.field]}:field: ${s.value}:value: verwerfen`;
   private readonly api = inject(PiecesService);
   private readonly facetsApi = inject(FacetsService);
   private readonly metadataApi = inject(MetadataService);
   private readonly jobsApi = inject(JobsService);
   private readonly router = inject(Router);
   private readonly snack = inject(MatSnackBar);
+  private readonly dialog = inject(MatDialog);
 
   /** Route parameter */
   readonly id = input.required<string>();
 
   readonly piece = signal<Piece | undefined>(undefined);
+  private readonly auth = inject(Auth);
+  /** Shared with the user to view only (#34) */
+  readonly readOnly = computed(() => this.piece()?.access === Access.VIEW);
+  /** Only the owner deletes, splits and shares (an older server sends no access: the own piece) */
+  readonly isOwner = computed(() => (this.piece()?.access ?? Access.OWNER) === Access.OWNER);
+  /** Sharing needs other users, so login */
+  readonly canShare = computed(() => !!this.auth.user()?.authEnabled);
   readonly facets = signal<Facets | undefined>(undefined);
   readonly saving = signal(false);
   readonly violations = signal<Record<string, string>>({});
@@ -86,9 +103,11 @@ export class PieceEdit {
     if (f.firstPage || f.lastPage) {
       const first = f.firstPage ?? 1;
       const last = f.lastPage ?? f.pageCount ?? first;
-      return `${first === last ? 'S. ' + first : 'S. ' + first + '–' + last} von ${f.pageCount}`;
+      return first === last
+        ? $localize`S. ${first}:page: von ${f.pageCount}:count:`
+        : $localize`S. ${first}:first:–${last}:last: von ${f.pageCount}:count:`;
     }
-    return `${f.pageCount} ${f.pageCount === 1 ? 'Seite' : 'Seiten'}`;
+    return f.pageCount === 1 ? $localize`1 Seite` : $localize`${f.pageCount}:count: Seiten`;
   }
 
   canSplit(f: SheetFile): boolean {
@@ -118,7 +137,7 @@ export class PieceEdit {
     this.api.getPiece({ pieceId: id }).subscribe({
       next: (p) => this.setPiece(p),
       error: (e: HttpErrorResponse) => {
-        this.snack.open(e.status === 404 ? 'Stück nicht gefunden' : 'Fehler beim Laden', 'OK', { duration: 5000 });
+        this.snack.open(e.status === 404 ? $localize`Stück nicht gefunden` : $localize`Fehler beim Laden`, 'OK', { duration: 5000 });
         this.router.navigate(['/']);
       },
     });
@@ -151,7 +170,7 @@ export class PieceEdit {
         form.resetForm(this.draft);
       },
       error: () => {
-        this.snack.open('Vorschlag konnte nicht übernommen werden', 'OK', { duration: 5000 });
+        this.snack.open($localize`Vorschlag konnte nicht übernommen werden`, 'OK', { duration: 5000 });
         this.loadSuggestions(p.id);
       },
     });
@@ -164,6 +183,37 @@ export class PieceEdit {
     this.metadataApi.rejectMetadataSuggestion({ pieceId: p.id, suggestionId: s.id }).subscribe({
       error: () => this.loadSuggestions(p.id),
     });
+  }
+
+  /** Looks the piece up in MusicBrainz (#24); the picked recording's data becomes suggestions. */
+  async share(): Promise<void> {
+    const p = this.piece();
+    if (!p) return;
+    const saved = await firstValueFrom(this.dialog.open<ShareDialog, ShareTarget, boolean>(ShareDialog,
+      { data: { kind: 'piece', id: p.id, title: p.title }, maxWidth: '95vw' }).afterClosed());
+    if (!saved) return;
+    this.api.getPiece({ pieceId: p.id }).subscribe((fresh) => this.piece.update((cur) => (cur ? { ...cur, shared: fresh.shared } : cur)));
+    this.snack.open($localize`Freigabe gespeichert`, undefined, { duration: 3000 });
+  }
+
+  async lookUpMusicBrainz(): Promise<void> {
+    const p = this.piece();
+    if (!p) return;
+    const before = this.openSuggestions().length;
+    const people = this.draft.artists?.length ? this.draft.artists : this.draft.composers;
+    const data: MusicBrainzDialogData = { pieceId: p.id, title: this.draft.title ?? '', artist: people?.[0] };
+    const result = await firstValueFrom(this.dialog.open<MusicBrainzDialog, MusicBrainzDialogData, MetadataSuggestion[]>(
+      MusicBrainzDialog, { data, width: '640px', maxWidth: '95vw' }).afterClosed());
+    if (!result) return;
+    this.suggestionList.set(result);
+    // linked to the recording; the version is unchanged, so the open form can still be saved
+    this.api.getPiece({ pieceId: p.id }).subscribe((fresh) => this.piece.update((cur) => (cur ? { ...cur, musicBrainzId: fresh.musicBrainzId } : cur)));
+    const added = this.openSuggestions().length - before;
+    this.snack.open(added > 0 ? $localize`${added}:count: neue Vorschläge` : $localize`Keine neuen Vorschläge`, undefined, { duration: 3000 });
+  }
+
+  musicBrainzUrl(id: string): string {
+    return `https://musicbrainz.org/recording/${id}`;
   }
 
   /** Runs extraction again, e.g. for pieces imported before it existed, and waits for it. */
@@ -186,9 +236,9 @@ export class PieceEdit {
         form.resetForm(this.draft);
       }
       const added = this.openSuggestions().length - before;
-      this.snack.open(added > 0 ? `${added} neue Vorschläge` : 'Keine neuen Vorschläge', undefined, { duration: 3000 });
+      this.snack.open(added > 0 ? $localize`${added}:count: neue Vorschläge` : $localize`Keine neuen Vorschläge`, undefined, { duration: 3000 });
     } catch {
-      this.snack.open('Analyse fehlgeschlagen', 'OK', { duration: 5000 });
+      this.snack.open($localize`Analyse fehlgeschlagen`, 'OK', { duration: 5000 });
     } finally {
       this.analysing.set(false);
     }
@@ -196,7 +246,7 @@ export class PieceEdit {
 
   private setPiece(p: Piece): void {
     this.piece.set(p);
-    const { id, version, files, createdAt, updatedAt, lastPlayedAt, ...input } = p;
+    const { id, version, files, createdAt, updatedAt, lastPlayedAt, favourite, musicBrainzId, access, ownerName, shared, ...input } = p;
     this.draft = structuredClone(input);
   }
 
@@ -211,18 +261,18 @@ export class PieceEdit {
         form.resetForm(this.draft);
         await this.confirmAccepted(updated.id, form);
         this.saving.set(false);
-        this.snack.open('Gespeichert', undefined, { duration: 2000 });
+        this.snack.open($localize`Gespeichert`, undefined, { duration: 2000 });
       },
       error: (e: HttpErrorResponse) => {
         this.saving.set(false);
         const problem = e.error as Problem | undefined;
         if (e.status === 409) {
-          this.snack.open('Das Stück wurde inzwischen geändert – bitte neu laden.', 'Neu laden', { duration: 10000 })
+          this.snack.open($localize`Das Stück wurde inzwischen geändert – bitte neu laden.`, $localize`Neu laden`, { duration: 10000 })
             .onAction().subscribe(() => this.load(p.id));
         } else if (problem?.violations?.length) {
           this.violations.set(Object.fromEntries(problem.violations.map((v) => [v.field ?? '', v.message ?? ''])));
         } else {
-          this.snack.open(`Fehler: ${problem?.detail ?? e.message}`, 'OK', { duration: 8000 });
+          this.snack.open($localize`Fehler: ${problem?.detail ?? e.message}:detail:`, 'OK', { duration: 8000 });
         }
       },
     });
@@ -246,9 +296,10 @@ export class PieceEdit {
     const p = this.piece();
     if (!p) return;
     // a snackbar action instead of a blocking confirm() dialog
-    this.snack.open(`„${p.title}“ wirklich löschen?`, 'Löschen', { duration: 8000 }).onAction().subscribe(() =>
+    this.snack.open($localize`„${p.title}:title:“ wirklich löschen?`, $localize`Löschen`, { duration: 8000 }).onAction().subscribe(() =>
       this.api.deletePiece({ pieceId: p.id }).subscribe(() => {
-        this.snack.open('Gelöscht', undefined, { duration: 2000 });
+        this.snack.open($localize`Gelöscht`
+, undefined, { duration: 2000 });
         this.router.navigate(['/']);
       }),
     );

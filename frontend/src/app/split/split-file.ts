@@ -15,7 +15,7 @@ import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist';
 import { FilesService, Piece, PiecesService, Problem, SheetFile, SplitPart } from '../api';
 import { fileUrl } from '../shared/urls';
 import { openPdf, pageRange } from '../viewer/page-source';
-import { DraftPart, fromSuggestions, problem, toggleStart, toRequest, withRanges } from './split-parts';
+import { DraftPart, fromSuggestions, isSkipped, problem, toggleStart, toRequest, withRanges } from './split-parts';
 import { loadTileWidth, neighbourPage, pinchStep, saveTileWidth, TILE_WIDTHS, zoomStep } from './zoom';
 
 /** Holding a page this long opens it large */
@@ -36,6 +36,9 @@ const LONG_PRESS_MS = 500;
   host: { '(document:keydown)': 'onKey($event)' },
 })
 export class SplitFile {
+  readonly magnifyLabel = (page: number) => $localize`Seite ${page}:page: groß anzeigen`;
+  readonly includeLabel = (n: number) => $localize`Stück ${n}:part: übernehmen`;
+  readonly pageLabel = (page: number) => $localize`Seite ${page}:page:`;
   private readonly piecesApi = inject(PiecesService);
   private readonly filesApi = inject(FilesService);
   private readonly router = inject(Router);
@@ -53,8 +56,11 @@ export class SplitFile {
   readonly drafts = signal<DraftPart[]>([]);
   readonly parts = computed(() => withRanges(this.drafts(), this.from(), this.to()));
   readonly starts = computed(() => new Map(this.parts().map((p, i) => [p.firstPage, i + 1])));
+  /** pages before the first part: not taken over */
+  readonly skipped = computed(() => (page: number) => isSkipped(this.parts(), page));
   readonly suggestions = signal<SplitPart[]>([]);
-  readonly keepOriginal = signal(false);
+  /** the original stays by default: deleting it is a choice */
+  readonly keepOriginal = signal(true);
   readonly busy = signal(false);
   readonly problem = computed(() => problem(this.parts()));
   readonly count = computed(() => this.parts().filter((p) => p.include).length);
@@ -106,14 +112,14 @@ export class SplitFile {
       next: async (p) => {
         const f = p.files.find((x) => x.id === fileId);
         if (!f || f.mimeType !== 'application/pdf') {
-          this.fail('Nur PDF-Dateien können aufgeteilt werden');
+          this.fail($localize`Nur PDF-Dateien können aufgeteilt werden`);
           return;
         }
         try {
           this.task = await openPdf(fileUrl(p.id, f.id));
           this.doc = await this.task.promise;
         } catch {
-          this.fail('Die PDF konnte nicht geladen werden');
+          this.fail($localize`Die PDF konnte nicht geladen werden`);
           return;
         }
         // the page tiles appear with the piece – only once the document can render them
@@ -128,16 +134,23 @@ export class SplitFile {
           if (s.length > 1) this.applySuggestions();
         });
       },
-      error: () => this.fail('Stück nicht gefunden'),
+      error: () => this.fail($localize`Stück nicht gefunden`),
     });
   }
 
+  tileLabel(page: number): string {
+    const n = this.starts().get(page);
+    if (n) return $localize`Seite ${page}:page:, Beginn von Stück ${n}:part:`;
+    return this.skipped()(page) ? $localize`Seite ${page}:page:, wird nicht übernommen` : $localize`Seite ${page}:page:`;
+  }
+
   toggle(page: number): void {
+
     this.drafts.update((d) => toggleStart(d, page, this.from()));
   }
 
   applySuggestions(): void {
-    this.drafts.set(fromSuggestions(this.suggestions(), this.from(), `${this.piece()?.title ?? ''} – Anfang`));
+    this.drafts.set(fromSuggestions(this.suggestions()));
   }
 
   setTitle(firstPage: number, title: string): void {
@@ -276,12 +289,12 @@ export class SplitFile {
       splitRequest: { parts: toRequest(this.parts()), keepOriginal: this.keepOriginal() },
     }).subscribe({
       next: (created) => {
-        this.snack.open(`${created.length} ${created.length === 1 ? 'Stück' : 'Stücke'} erstellt`, undefined, { duration: 3000 });
+        this.snack.open(created.length === 1 ? $localize`1 Stück erstellt` : $localize`${created.length}:count: Stücke erstellt`, undefined, { duration: 3000 });
         this.router.navigate(['/']);
       },
       error: (e: HttpErrorResponse) => {
         this.busy.set(false);
-        this.snack.open(`Fehler: ${(e.error as Problem | undefined)?.detail ?? e.message}`, 'OK', { duration: 8000 });
+        this.snack.open($localize`Fehler: ${(e.error as Problem | undefined)?.detail ?? e.message}:detail:`, 'OK', { duration: 8000 });
       },
     });
   }

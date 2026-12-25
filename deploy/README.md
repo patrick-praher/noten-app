@@ -17,6 +17,8 @@ the session in an encrypted cookie. Every user has their own library.
 Serve the app over HTTPS (e.g. DSM *Login Portal → Reverse Proxy* → `http://localhost:8095`):
 screen wake lock and installing the app on the tablet only work in a secure context. The nginx
 container passes `X-Forwarded-Proto`/`X-Forwarded-Host` of such a proxy through to the backend.
+For band mode (live page turning) open the rule's *Custom Header* tab and add *Create → WebSocket*
+(see docs/BAND.md).
 
 Logging out ends the app session only – Synology offers no logout endpoint, so the SSO session
 stays active. Pieces uploaded before login was enabled can be taken over by the first user who
@@ -66,6 +68,21 @@ docker compose -f compose.yaml -f compose.build.yaml up -d --build
 
 They are not published through nginx; check them on the host, e.g.
 `docker compose exec backend curl -fsS localhost:8080/q/health/ready` or from Arcane's container view.
+
+## MusicBrainz
+
+"Search MusicBrainz" in the piece editor asks musicbrainz.org (title and artist only, at most one
+request per second, answers cached for a day). The backend needs outgoing HTTPS for it. To never
+contact MusicBrainz, set `NOTENBANK_MUSICBRAINZ_ENABLED=false` in the backend's environment.
+
+## Text recognition (OCR)
+
+The backend image includes Tesseract (German and English). In the background it reads the text
+of every page – the PDF's own text, or OCR for scans and photos (at most 30 pages per piece) – so
+the search finds words on the pages; a scanned first page also gives suggestions for title and
+credits. After updating, the whole existing library is read once, one page after another (a few
+seconds per scanned page on a NAS). To switch OCR off, set `NOTENBANK_OCR_ENABLED=false`; the
+limit per piece is `NOTENBANK_OCR_MAX_PAGES`.
 
 ## Backup and restore
 

@@ -5,6 +5,7 @@ import io.github.patrickpraher.notenbank.api.model.SplitPart;
 import io.github.patrickpraher.notenbank.api.model.SplitRequest;
 import io.github.patrickpraher.notenbank.domain.CreditRole;
 import io.github.patrickpraher.notenbank.domain.PieceEntity;
+import io.github.patrickpraher.notenbank.domain.PieceMediaEntity;
 import io.github.patrickpraher.notenbank.domain.SheetFileEntity;
 import io.github.patrickpraher.notenbank.security.CurrentUser;
 import io.github.patrickpraher.notenbank.storage.FileStore;
@@ -37,11 +38,13 @@ import java.util.UUID;
 @ApplicationScoped
 public class SplitService {
 
+    private final JobService jobs;
     private final PieceService pieces;
     private final FileStore store;
     private final CurrentUser user;
 
-    public SplitService(PieceService pieces, FileStore store, CurrentUser user) {
+    public SplitService(PieceService pieces, FileStore store, CurrentUser user, JobService jobs) {
+        this.jobs = jobs;
         this.pieces = pieces;
         this.store = store;
         this.user = user;
@@ -102,7 +105,7 @@ public class SplitService {
 
     @Transactional
     public List<PieceSummary> split(UUID pieceId, UUID fileId, SplitRequest request) {
-        PieceEntity source = pieces.get(pieceId);
+        PieceEntity source = pieces.owned(pieceId); // the parts become the user's own pieces
         SheetFileEntity file = file(source, fileId);
         int from = file.fromPage();
         int to = file.toPage();
@@ -147,14 +150,16 @@ public class SplitService {
             piece.files.add(f);
             piece.touch();
             piece.persist();
+            jobs.recognizeText(piece); // its pages for the search
             created.add(piece);
         }
 
         if (!Boolean.TRUE.equals(request.getKeepOriginal())) {
-            // the content stays: the new pieces reference the same file
+            // the content stays: the new pieces reference the same file; recordings go to the first part
+            PieceMediaEntity.update("pieceId = ?1 where pieceId = ?2", created.get(0).id, source.id);
             source.delete();
         }
-        return created.stream().map(PieceMapper::toSummary).toList();
+        return created.stream().map(PieceMapper::toSummary).toList(); // own pieces: no access to add
     }
 
     private record Range(String key, int from, int to) {

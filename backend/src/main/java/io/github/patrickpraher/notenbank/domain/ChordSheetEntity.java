@@ -37,6 +37,10 @@ public class ChordSheetEntity extends PanacheEntityBase {
     @Column(nullable = false, columnDefinition = "text")
     public String source;
 
+    /** Tuning the diagrams are drawn for (#27), a Tuning enum value */
+    @Column(nullable = false, length = 16)
+    public String tuning = "STANDARD";
+
     @Column(name = "updated_at", nullable = false)
     public Instant updatedAt;
 

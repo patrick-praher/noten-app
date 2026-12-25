@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fromSuggestions, problem, toggleStart, toRequest, withRanges } from './split-parts';
+import { fromSuggestions, isSkipped, problem, toggleStart, toRequest, withRanges } from './split-parts';
 import { pageRange } from '../viewer/page-source';
 
 describe('split parts', () => {
@@ -10,19 +10,28 @@ describe('split parts', () => {
     expect(withRanges(parts, 1, 8).map((p) => [p.firstPage, p.lastPage])).toEqual([[1, 2], [3, 4], [5, 8]]);
   });
 
-  it('merges a part back when its start is tapped again, never removes the first', () => {
+  it('merges a part back when its start is tapped again', () => {
     const parts = toggleStart(toggleStart(start, 5, 1), 5, 1);
     expect(parts).toEqual(start);
-    expect(toggleStart(start, 1, 1)).toEqual(start);
   });
 
-  it('keeps pages before the first bookmark as a part that is not taken over', () => {
+  it('leaves out the pages before the first part when the first page is unselected', () => {
+    const parts = withRanges(toggleStart(toggleStart(start, 3, 1), 1, 1), 1, 6);
+    expect(parts.map((p) => [p.firstPage, p.lastPage])).toEqual([[3, 6]]);
+    expect([1, 2, 3].map((page) => isSkipped(parts, page))).toEqual([true, true, false]);
+    expect(isSkipped([], 1)).toBe(true);
+    expect(problem(withRanges(toggleStart(start, 1, 1), 1, 6))).toBe('Mindestens ein Stück auswählen');
+    // pages before the range of the file are not pages of it
+    expect(toggleStart(start, 0, 1)).toEqual(start);
+  });
+
+  it('leaves out the pages before the first bookmark', () => {
     const parts = withRanges(fromSuggestions([
       { title: 'Autumn Leaves', firstPage: 3, lastPage: 4 },
       { title: 'Blue Bossa', firstPage: 5, lastPage: 8 },
-    ], 1, 'Real Book – Anfang'), 1, 8);
+    ]), 1, 8);
+    expect(isSkipped(parts, 2)).toBe(true);
     expect(parts.map((p) => [p.title, p.firstPage, p.lastPage, p.include])).toEqual([
-      ['Real Book – Anfang', 1, 2, false],
       ['Autumn Leaves', 3, 4, true],
       ['Blue Bossa', 5, 8, true],
     ]);

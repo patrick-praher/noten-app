@@ -1,17 +1,48 @@
 <mat-toolbar class="toolbar">
   <a routerLink="/" class="brand"><mat-icon>library_music</mat-icon> Notenbank</a>
+  <nav class="nav">
+    <a mat-button routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" i18n>Bibliothek</a>
+    <a mat-button routerLink="/setlists" routerLinkActive="active">Setlists</a>
+  </nav>
   <span class="spacer"></span>
-  @if (auth.user(); as user) {
-    @if (user.authEnabled) {
-      <button mat-button [matMenuTriggerFor]="userMenu" class="user">
-        <mat-icon>account_circle</mat-icon> {{ user.name }}
-      </button>
-      <mat-menu #userMenu="matMenu">
-        @if (user.email) { <div class="menu-info">{{ user.email }}</div> }
-        <button mat-menu-item (click)="logout()"><mat-icon>logout</mat-icon> Abmelden</button>
-      </mat-menu>
-    }
+  @if (!offline.online()) {
+    <span class="offline" role="status" [attr.title]="offlineHint()">
+      <mat-icon>cloud_off</mat-icon> <ng-container i18n>Offline</ng-container>
+      @if (offline.pending()) { <small>· {{ offline.pending() }}</small> }
+    </span>
   }
+  <button mat-icon-button (click)="openBand()" [class.band-on]="band.active()" [attr.aria-label]="bandLabel()" [attr.title]="bandLabel()">
+    <mat-icon>{{ band.active() ? 'groups' : 'group_add' }}</mat-icon>
+  </button>
+  <button mat-icon-button (click)="openTuner()" i18n-aria-label aria-label="Stimmgerät" i18n-title title="Stimmgerät">
+    <mat-icon>graphic_eq</mat-icon>
+  </button>
+  @if (auth.user()?.authEnabled) {
+    <button mat-button [matMenuTriggerFor]="menu" class="user">
+      <mat-icon>account_circle</mat-icon> {{ auth.user()?.name }}
+    </button>
+  } @else {
+    <button mat-icon-button [matMenuTriggerFor]="menu" i18n-aria-label aria-label="Einstellungen">
+      <mat-icon>settings</mat-icon>
+    </button>
+  }
+  <mat-menu #menu="matMenu">
+    @if (auth.user()?.email; as email) { <div class="menu-info">{{ email }}</div> }
+    <div class="menu-info" i18n>Sprache</div>
+    @for (l of languages; track l.code) {
+      <button mat-menu-item role="menuitemradio" [attr.aria-checked]="l.code === language" (click)="setLanguage(l.code)" [lang]="l.code">
+        <mat-icon>{{ l.code === language ? 'radio_button_checked' : 'radio_button_unchecked' }}</mat-icon> {{ l.name }}
+      </button>
+    }
+    <div class="menu-info" i18n>Bibliothek</div>
+    <a mat-menu-item href="/api/v1/library/export" download><mat-icon>download</mat-icon> <ng-container i18n>Sicherung herunterladen (ZIP)</ng-container></a>
+    <button mat-menu-item (click)="backupInput.click()" [disabled]="restoring()"><mat-icon>upload</mat-icon> <ng-container i18n>Sicherung einspielen …</ng-container></button>
+    @if (auth.user()?.authEnabled) {
+      <button mat-menu-item (click)="shareLibrary()"><mat-icon>share</mat-icon> <ng-container i18n>Bibliothek teilen …</ng-container></button>
+      <button mat-menu-item (click)="logout()"><mat-icon>logout</mat-icon> <ng-container i18n>Abmelden</ng-container></button>
+    }
+  </mat-menu>
+  <input #backupInput type="file" accept=".zip,application/zip" hidden (change)="restore(backupInput)" />
 </mat-toolbar>
 <main>
   <router-outlet />

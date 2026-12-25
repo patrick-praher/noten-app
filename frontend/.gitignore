@@ -45,3 +45,9 @@ Thumbs.db
 
 # generated from ../api/openapi.yaml (npm run generate:api)
 /src/app/api/
+
+# texts extracted for the translation check
+/.i18n/
+/playwright-report/
+/test-results/
+/.lighthouseci/

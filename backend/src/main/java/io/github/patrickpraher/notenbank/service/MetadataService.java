@@ -158,7 +158,7 @@ public class MetadataService {
     }
 
     /** New values become pending suggestions; known ones keep their status (a rejection stays). */
-    private static List<MetadataSuggestionEntity> store(PieceEntity piece, List<Candidate> merged) {
+    static List<MetadataSuggestionEntity> store(PieceEntity piece, List<Candidate> merged) {
         List<MetadataSuggestionEntity> existing = new ArrayList<>(MetadataSuggestionEntity.ofPiece(piece.id));
         for (Candidate c : merged) {
             MetadataSuggestionEntity known = existing.stream()

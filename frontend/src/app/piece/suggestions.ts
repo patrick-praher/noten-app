@@ -6,7 +6,7 @@ export const FIELD_LABELS: Record<MetadataField, string> = {
 };
 
 export const SOURCE_LABELS: Record<SuggestionSource, string> = {
-  PDF_INFO: $localize`PDF-Eigenschaften`, FILENAME: $localize`Dateiname`, TEXT_LAYER: $localize`Text auf Seite 1`, CHORDPRO: $localize`Akkordtext`, CHORD_ANALYSIS: $localize`Aus den Akkorden erkannt`,
+  PDF_INFO: $localize`PDF-Eigenschaften`, FILENAME: $localize`Dateiname`, TEXT_LAYER: $localize`Text auf Seite 1`, CHORDPRO: $localize`Akkordtext`, CHORD_ANALYSIS: $localize`Aus den Akkorden erkannt`, MUSICBRAINZ: 'MusicBrainz',
 };
 
 type ListKey = 'artists' | 'composers' | 'arrangers' | 'lyricists' | 'genres' | 'tags';

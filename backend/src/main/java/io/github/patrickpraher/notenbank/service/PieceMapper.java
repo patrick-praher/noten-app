@@ -71,6 +71,7 @@ public final class PieceMapper {
         p.setUpdatedAt(odt(e.updatedAt));
         p.setLastPlayedAt(odt(e.lastPlayedAt));
         p.setFavourite(e.favourite);
+        p.setMusicBrainzId(e.musicBrainzId);
         return p;
     }
 

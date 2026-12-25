@@ -106,6 +106,10 @@ public class PieceEntity extends PanacheEntityBase {
     @Column(name = "last_played_at")
     public Instant lastPlayedAt;
 
+    /** The MusicBrainz recording the metadata was taken from (#24); bulk updates only, like favourite */
+    @Column(name = "music_brainz_id")
+    public UUID musicBrainzId;
+
     /** Changed by bulk updates only, so marking does not change the version */
     @Column(nullable = false)
     public boolean favourite;

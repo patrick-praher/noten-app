@@ -122,6 +122,7 @@ public class LibraryService {
             ExportedPiece e = json.treeToValue(node, ExportedPiece.class);
             e.setId(p.id);
             e.setFavourite(p.favourite);
+            e.setMusicBrainzId(p.musicBrainzId);
             e.setLastPlayedAt(p.lastPlayedAt == null ? null : p.lastPlayedAt.atOffset(ZoneOffset.UTC));
             e.setFiles(new ArrayList<>(p.files.stream()
                     .sorted(Comparator.comparingInt(f -> f.position))
@@ -258,6 +259,7 @@ public class LibraryService {
         piece.owner = user.id();
         PieceMapper.apply(json.convertValue(p, PieceInput.class), piece);
         piece.favourite = Boolean.TRUE.equals(p.getFavourite());
+        piece.musicBrainzId = p.getMusicBrainzId();
         piece.lastPlayedAt = p.getLastPlayedAt() == null ? null : p.getLastPlayedAt().toInstant();
         int position = 0;
         for (ExportedFile f : p.getFiles()) {

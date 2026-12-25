@@ -39,6 +39,12 @@
             <mat-icon>auto_fix_high</mat-icon> @if (analysing()) { <ng-container i18n>Analysiere …</ng-container> } @else { <ng-container i18n>Neu analysieren</ng-container> }
           </button>
         }
+        <button mat-stroked-button type="button" class="analyse" (click)="lookUpMusicBrainz()">
+          <mat-icon>travel_explore</mat-icon> <ng-container i18n>Bei MusicBrainz suchen</ng-container>
+        </button>
+        @if (p.musicBrainzId) {
+          <a class="mb-link" [href]="musicBrainzUrl(p.musicBrainzId)" target="_blank" rel="noopener" i18n>Aufnahme bei MusicBrainz ansehen</a>
+        }
         <app-media-editor [pieceId]="p.id" />
       </aside>
 
@@ -47,7 +53,7 @@
         @if (visible.shown.length || visible.hidden || autoApplied()) {
             <section class="suggestions span2" i18n-aria-label aria-label="Vorschläge">
               @if (visible.shown.length || visible.hidden) {
-                <h2 i18n>Vorschläge aus der Datei</h2>
+                <h2 i18n>Vorschläge</h2>
                 <ul>
                   @for (s of visible.shown; track s.id) {
                     <li>

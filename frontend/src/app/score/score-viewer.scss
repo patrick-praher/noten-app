@@ -1,0 +1,18 @@
+:host { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; background: var(--mat-sys-surface); }
+.bar {
+  display: flex; align-items: center; gap: 4px; padding: 4px 8px; flex-wrap: wrap;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+  .title { min-width: 0; h1 { margin: 0; font: var(--mat-sys-title-large); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+           small { color: var(--mat-sys-on-surface-variant); } }
+  .spacer { flex: 1; }
+}
+.group { display: inline-flex; align-items: center; border: 1px solid var(--mat-sys-outline-variant); border-radius: 24px; }
+.key { min-width: 64px; font: var(--mat-sys-title-medium);
+       em { font-style: normal; font: var(--mat-sys-label-medium); color: var(--mat-sys-primary); margin-left: 4px; } }
+.zoom { min-width: 56px; text-align: center; font-variant-numeric: tabular-nums; }
+.speed { min-width: 48px; padding: 0 8px; }
+.speed.on { color: var(--mat-sys-primary); font-weight: 600; }
+.error { color: var(--mat-sys-error); padding: 16px; }
+// the score is engraved on white like paper, also in dark surroundings
+.scroller { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; background: #fff; }
+.score { padding: 8px 0 40vh; }

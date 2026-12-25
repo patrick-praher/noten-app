@@ -1,0 +1,55 @@
+# Notenbank – production stack (PostgreSQL, Quarkus backend, nginx serving the Angular app).
+#
+# Images are built by GitHub Actions and published to ghcr.io (see deploy/README.md):
+#   docker compose pull && docker compose up -d
+# To build from a local checkout instead: docker compose -f compose.yaml -f compose.build.yaml up -d --build
+# Settings come from .env next to this file (see .env.example).
+
+name: notenbank
+
+services:
+  db:
+    image: docker.io/library/postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: noten
+      POSTGRES_USER: noten
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - ${DATA_DIR:-./data}/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U noten -d noten"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    image: ghcr.io/patrick-praher/notenbank-backend:${NOTENBANK_VERSION:-latest}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    # run as the owner of the data directory (bind mount)
+    user: "${APP_UID:-185}:${APP_GID:-0}"
+    environment:
+      QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://db:5432/noten
+      QUARKUS_DATASOURCE_USERNAME: noten
+      QUARKUS_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      NOTENBANK_STORAGE_PATH: /data/files
+      # login via OpenID Connect (Synology SSO Server or any other provider)
+      NOTENBANK_AUTH_ENABLED: ${AUTH_ENABLED:-true}
+      QUARKUS_OIDC_AUTH_SERVER_URL: ${OIDC_URL:-}
+      QUARKUS_OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      QUARKUS_OIDC_CREDENTIALS_SECRET: ${OIDC_CLIENT_SECRET:-}
+      JAVA_MAX_MEM_RATIO: "50"
+      TZ: ${TZ:-Europe/Vienna}
+    volumes:
+      - ${DATA_DIR:-./data}/files:/data/files
+
+  frontend:
+    image: ghcr.io/patrick-praher/notenbank-frontend:${NOTENBANK_VERSION:-latest}
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "${HTTP_PORT:-8095}:8080"

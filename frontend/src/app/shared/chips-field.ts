@@ -16,15 +16,17 @@ import { MatAutocompleteModule, MatAutocompleteSelectedEvent } from '@angular/ma
         @for (v of values(); track v) {
           <mat-chip-row (removed)="remove(v)">
             {{ v }}
-            <button matChipRemove [attr.aria-label]="'Entfernen ' + v"><mat-icon>cancel</mat-icon></button>
+            <button matChipRemove [attr.aria-label]="removeLabel(v)"
+><mat-icon>cancel</mat-icon></button>
           </mat-chip-row>
         }
-        <input #inp
-          [matChipInputFor]="grid"
-          [matChipInputSeparatorKeyCodes]="separators"
-          [matAutocomplete]="auto"
-          (matChipInputTokenEnd)="add($event)" />
       </mat-chip-grid>
+      <!-- outside the grid: a grid may only contain rows (axe aria-required-children) -->
+      <input #inp class="chip-input"
+        [matChipInputFor]="grid"
+        [matChipInputSeparatorKeyCodes]="separators"
+        [matAutocomplete]="auto"
+        (matChipInputTokenEnd)="add($event)" />
       <mat-autocomplete #auto (optionSelected)="selected($event); inp.value = ''">
         @for (s of filtered(inp.value); track s) {
           <mat-option [value]="s">{{ s }}</mat-option>
@@ -35,6 +37,7 @@ import { MatAutocompleteModule, MatAutocompleteSelectedEvent } from '@angular/ma
   styles: `.full { width: 100%; }`,
 })
 export class ChipsField {
+  readonly removeLabel = (value: string) => $localize`${value}:value: entfernen`;
   readonly label = input.required<string>();
   readonly suggestions = input<string[]>([]);
   readonly values = model<string[]>([]);

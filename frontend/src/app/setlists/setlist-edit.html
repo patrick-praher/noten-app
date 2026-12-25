@@ -1,0 +1,102 @@
+@let s = setlist();
+@let ro = readOnly();
+<section class="page">
+  <header class="head">
+    <a mat-icon-button routerLink="/setlists" i18n-aria-label aria-label="Zu den Setlists"><mat-icon>arrow_back</mat-icon></a>
+    @if (s) {
+      <mat-form-field appearance="outline" class="name" subscriptSizing="dynamic">
+        <mat-label i18n>Name</mat-label>
+        <input matInput maxlength="200" [ngModel]="s.name" [readonly]="ro" (change)="rename($any($event.target).value)" />
+      </mat-form-field>
+      <mat-form-field appearance="outline" class="date" subscriptSizing="dynamic">
+        <mat-label i18n>Datum</mat-label>
+        <input matInput type="date" [ngModel]="s.date ?? ''" [readonly]="ro" (change)="setDate($any($event.target).value)" />
+      </mat-form-field>
+      <span class="spacer"></span>
+      <app-offline-toggle [setlist]="s" />
+      <button mat-flat-button type="button" (click)="start()" [disabled]="!s.entries.length"><mat-icon>play_arrow</mat-icon> <ng-container i18n>Spielen</ng-container></button>
+      @if (isOwner()) {
+        <button mat-icon-button type="button" [matMenuTriggerFor]="more" i18n-aria-label aria-label="Weitere Aktionen"><mat-icon>more_vert</mat-icon></button>
+        <mat-menu #more="matMenu">
+          @if (canShare()) {
+            <button mat-menu-item (click)="share()"><mat-icon>share</mat-icon> <ng-container i18n>Teilen …</ng-container></button>
+          }
+          <button mat-menu-item (click)="delete()"><mat-icon>delete</mat-icon> <ng-container i18n>Setlist löschen</ng-container></button>
+        </mat-menu>
+      }
+    }
+  </header>
+  @if (!s || saving()) { <mat-progress-bar mode="indeterminate" class="progress" /> } @else { <div class="progress"></div> }
+
+  @if (s) {
+    <p class="summary">
+      <ng-container i18n>{s.entries.length, plural, =1 {1 Stück} other {{{ s.entries.length }} Stücke}}</ng-container>@if (dayLabel()) { · {{ dayLabel() }} }
+      @if (s.ownerName) {
+        · <mat-icon class="shared" aria-hidden="true">group</mat-icon>
+        @if (ro) { <ng-container i18n>{{ s.ownerName }} teilt die Setlist mit dir zum Ansehen</ng-container> }
+        @else { <ng-container i18n>{{ s.ownerName }} teilt die Setlist mit dir</ng-container> }
+      } @else if (s.shared) {
+        · <mat-icon class="shared" aria-hidden="true">share</mat-icon> <ng-container i18n>Geteilt</ng-container>
+      }
+    </p>
+
+    <ol class="entries" cdkDropList [cdkDropListDisabled]="ro" (cdkDropListDropped)="drop($event)" i18n-aria-label aria-label="Stücke der Setlist">
+      @for (e of s.entries; track e.id; let i = $index; let last = $last) {
+        <li class="entry" cdkDrag cdkDragLockAxis="y" [cdkDragData]="e">
+          <div class="placeholder" *cdkDragPlaceholder></div>
+          @if (!ro) {
+            <button mat-icon-button type="button" class="handle" cdkDragHandle i18n-aria-label aria-label="Verschieben (ziehen), Pfeiltasten: eine Stelle"
+                    (keydown.arrowUp)="$event.preventDefault(); move(i, -1)" (keydown.arrowDown)="$event.preventDefault(); move(i, 1)">
+              <mat-icon>drag_indicator</mat-icon>
+            </button>
+          }
+          <span class="no">{{ i + 1 }}</span>
+          <button type="button" class="piece" (click)="start(i)" [attr.aria-label]="playFromLabel(e.piece.title)">
+            <mat-icon>{{ e.piece.type === chordSheet ? 'queue_music' : 'description' }}</mat-icon>
+            <span class="text">
+              <span class="title">{{ e.piece.title }}</span>
+              <small>{{ byline(e.piece) }}</small>
+            </span>
+          </button>
+          <mat-form-field appearance="outline" class="notes" subscriptSizing="dynamic">
+            <input matInput maxlength="500" i18n-placeholder placeholder="Notiz" [attr.aria-label]="noteLabel(e.piece.title)"
+                   [ngModel]="e.notes ?? ''" [readonly]="ro" (change)="setNotes(i, $any($event.target).value)" />
+          </mat-form-field>
+          <button mat-icon-button type="button" [matMenuTriggerFor]="entryMenu" [attr.aria-label]="actionsLabel(e.piece.title)">
+            <mat-icon>more_vert</mat-icon>
+          </button>
+          <mat-menu #entryMenu="matMenu">
+            @if (!ro) {
+              <button mat-menu-item (click)="move(i, -1)" [disabled]="i === 0"><mat-icon>arrow_upward</mat-icon> <ng-container i18n>Nach oben</ng-container></button>
+              <button mat-menu-item (click)="move(i, 1)" [disabled]="last"><mat-icon>arrow_downward</mat-icon> <ng-container i18n>Nach unten</ng-container></button>
+            }
+            <a mat-menu-item [routerLink]="['/pieces', e.piece.id]"><mat-icon>edit</mat-icon> <ng-container i18n>Stück bearbeiten</ng-container></a>
+            @if (!ro) {
+              <button mat-menu-item (click)="remove(i)"><mat-icon>remove_circle_outline</mat-icon> <ng-container i18n>Aus Setlist entfernen</ng-container></button>
+            }
+          </mat-menu>
+        </li>
+      } @empty {
+        <li class="empty" i18n>Noch leer – füge unten Stücke hinzu oder wähle sie in der Bibliothek aus („Zur Setlist“).</li>
+      }
+    </ol>
+
+    @if (!ro) {
+    <mat-form-field appearance="outline" class="add" subscriptSizing="dynamic">
+      <mat-icon matPrefix>playlist_add</mat-icon>
+      <mat-label i18n>Stück hinzufügen</mat-label>
+
+      <input matInput [matAutocomplete]="auto" [ngModel]="search()" (ngModelChange)="onSearch($event)" (focus)="searchOpened()"
+             autocomplete="off" />
+      <mat-autocomplete #auto="matAutocomplete" (optionSelected)="add($event)" [displayWith]="pieceLabel">
+        @for (p of results(); track p.id) {
+          <mat-option [value]="p">
+            <mat-icon>{{ p.type === chordSheet ? 'queue_music' : 'description' }}</mat-icon>
+            {{ p.title }} <small class="hint">{{ byline(p) }}</small>
+          </mat-option>
+        }
+      </mat-autocomplete>
+    </mat-form-field>
+    }
+  }
+</section>

@@ -4,71 +4,107 @@
   <div class="search-row">
     <mat-form-field appearance="outline" class="search" subscriptSizing="dynamic">
       <mat-icon matPrefix>search</mat-icon>
-      <mat-label>Suchen (Titel, Künstler, Komponist, Genre…)</mat-label>
+      <mat-label i18n>Suchen (Titel, Künstler, Komponist, Genre…)</mat-label>
       <input matInput type="search" [ngModel]="query()" (ngModelChange)="onQuery($event)" autocomplete="off" />
       @if (query()) {
-        <button matSuffix mat-icon-button aria-label="Suche löschen" (click)="onQuery('')"><mat-icon>close</mat-icon></button>
+        <button matSuffix mat-icon-button i18n-aria-label aria-label="Suche löschen" (click)="onQuery('')"><mat-icon>close</mat-icon></button>
       }
     </mat-form-field>
 
-    <input #fileInput type="file" hidden multiple accept="application/pdf,image/png,image/jpeg"
+    <input #fileInput type="file" hidden multiple accept="application/pdf,image/png,image/jpeg,.musicxml,.mxl,.xml,application/vnd.recordare.musicxml+xml,application/vnd.recordare.musicxml"
            (change)="onFilesSelected(fileInput)" />
+    <a mat-stroked-button class="paste" routerLink="/chords/new"><mat-icon>queue_music</mat-icon> <ng-container i18n>Akkorde einfügen</ng-container></a>
     <button mat-flat-button class="upload" (click)="fileInput.click()" [disabled]="uploading()">
-      <mat-icon>upload_file</mat-icon> Importieren
+      <mat-icon>upload_file</mat-icon> <ng-container i18n>Importieren</ng-container>
     </button>
   </div>
+
+  <div class="chips" role="toolbar" i18n-aria-label aria-label="Sammlungen">
+    <button mat-stroked-button class="chip" [class.on]="filters().favourite" [attr.aria-pressed]="!!filters().favourite"
+            (click)="toggleFavouriteFilter()"><mat-icon>star</mat-icon> <ng-container i18n>Favoriten</ng-container></button>
+    <button mat-stroked-button class="chip" [class.on]="filters().played" [attr.aria-pressed]="!!filters().played"
+            (click)="toggleRecentlyPlayed()"><mat-icon>history</mat-icon> <ng-container i18n>Zuletzt gespielt</ng-container></button>
+    @if (auth.user()?.authEnabled) {
+      <button mat-stroked-button class="chip" [class.on]="filters().shared" [attr.aria-pressed]="!!filters().shared"
+              (click)="toggleSharedFilter()"><mat-icon>group</mat-icon> <ng-container i18n>Mit mir geteilt</ng-container></button>
+    }
+    @if (offline.pieces().length || offlineOnly()) {
+      <button mat-stroked-button class="chip" [class.on]="offlineOnly()" [attr.aria-pressed]="offlineOnly()"
+              (click)="toggleOfflineOnly()"><mat-icon>offline_pin</mat-icon> <ng-container i18n>Offline verfügbar</ng-container></button>
+    }
+    @for (c of collections(); track c.id) {
+      @let on = activeCollection()?.id === c.id;
+      <button mat-stroked-button class="chip" [class.on]="on" [attr.aria-pressed]="on" (click)="applyCollection(c)">
+        <mat-icon>saved_search</mat-icon> {{ c.name }}
+      </button>
+      @if (on) {
+        <button mat-icon-button [matMenuTriggerFor]="collectionMenu" [matMenuTriggerData]="{ c }" [attr.aria-label]="collectionMenuLabel(c.name)">
+          <mat-icon>more_vert</mat-icon>
+        </button>
+      }
+    }
+    @if (searching() && !activeCollection()) {
+      <button mat-button (click)="saveCollection()"><mat-icon>bookmark_add</mat-icon> <ng-container i18n>Suche speichern</ng-container></button>
+    }
+  </div>
+  <mat-menu #collectionMenu="matMenu">
+    <ng-template matMenuContent let-c="c">
+      <button mat-menu-item (click)="renameCollection(c)"><mat-icon>edit</mat-icon> <ng-container i18n>Umbenennen</ng-container></button>
+      <button mat-menu-item (click)="deleteCollection(c)"><mat-icon>delete</mat-icon> <ng-container i18n>Löschen</ng-container></button>
+    </ng-template>
+  </mat-menu>
 
   @let f = facets();
   <div class="filter-row">
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>Art</mat-label>
+      <mat-label i18n>Art</mat-label>
       <mat-select [value]="filters().type" (valueChange)="setFilter('type', $event)">
-        <mat-option [value]="undefined">Alle</mat-option>
+        <mat-option [value]="undefined" i18n>Alle</mat-option>
         @for (t of f?.types ?? []; track t.value) {
           <mat-option [value]="t.value">{{ label(typeLabels, t.value) }} ({{ t.count }})</mat-option>
         }
       </mat-select>
     </mat-form-field>
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>Instrument</mat-label>
+      <mat-label i18n>Instrument</mat-label>
       <mat-select [value]="filters().instrument" (valueChange)="setFilter('instrument', $event)">
-        <mat-option [value]="undefined">Alle</mat-option>
+        <mat-option [value]="undefined" i18n>Alle</mat-option>
         @for (t of f?.instruments ?? []; track t.value) {
           <mat-option [value]="t.value">{{ label(instrumentLabels, t.value) }} ({{ t.count }})</mat-option>
         }
       </mat-select>
     </mat-form-field>
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>Künstler</mat-label>
+      <mat-label i18n>Künstler</mat-label>
       <mat-select [value]="filters().artist" (valueChange)="setFilter('artist', $event)">
-        <mat-option [value]="undefined">Alle</mat-option>
+        <mat-option [value]="undefined" i18n>Alle</mat-option>
         @for (t of f?.artists ?? []; track t.value) {
           <mat-option [value]="t.value">{{ t.value }} ({{ t.count }})</mat-option>
         }
       </mat-select>
     </mat-form-field>
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>Komponist</mat-label>
+      <mat-label i18n>Komponist</mat-label>
       <mat-select [value]="filters().composer" (valueChange)="setFilter('composer', $event)">
-        <mat-option [value]="undefined">Alle</mat-option>
+        <mat-option [value]="undefined" i18n>Alle</mat-option>
         @for (t of f?.composers ?? []; track t.value) {
           <mat-option [value]="t.value">{{ t.value }} ({{ t.count }})</mat-option>
         }
       </mat-select>
     </mat-form-field>
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>Genre</mat-label>
+      <mat-label i18n>Genre</mat-label>
       <mat-select [value]="filters().genre" (valueChange)="setFilter('genre', $event)">
-        <mat-option [value]="undefined">Alle</mat-option>
+        <mat-option [value]="undefined" i18n>Alle</mat-option>
         @for (t of f?.genres ?? []; track t.value) {
           <mat-option [value]="t.value">{{ t.value }} ({{ t.count }})</mat-option>
         }
       </mat-select>
     </mat-form-field>
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>Sortierung</mat-label>
+      <mat-label i18n>Sortierung</mat-label>
       <mat-select [value]="sort()" (valueChange)="sort.set($event)">
-        <mat-option [value]="undefined">Automatisch</mat-option>
+        <mat-option [value]="undefined" i18n>Automatisch</mat-option>
         @for (s of sorts; track s) {
           <mat-option [value]="s">{{ sortLabels[s] }}</mat-option>
         }
@@ -76,36 +112,87 @@
     </mat-form-field>
 
     @if (activeFilterCount() || query()) {
-      <button mat-button (click)="clearFilters()"><mat-icon>filter_alt_off</mat-icon> Zurücksetzen</button>
+      <button mat-button (click)="clearFilters()"><mat-icon>filter_alt_off</mat-icon> <ng-container i18n>Zurücksetzen</ng-container></button>
     }
     <span class="spacer"></span>
-    <mat-button-toggle-group [value]="view()" (change)="view.set($event.value)" aria-label="Ansicht" hideSingleSelectionIndicator>
-      <mat-button-toggle value="grid" aria-label="Kacheln"><mat-icon>grid_view</mat-icon></mat-button-toggle>
-      <mat-button-toggle value="list" aria-label="Liste"><mat-icon>view_list</mat-icon></mat-button-toggle>
+    <button mat-button (click)="startSelecting()" [disabled]="selecting() || shown().length === 0">
+      <mat-icon>checklist</mat-icon> <ng-container i18n>Auswählen</ng-container>
+    </button>
+    <mat-button-toggle-group [value]="view()" (change)="view.set($event.value)" i18n-aria-label aria-label="Ansicht" hideSingleSelectionIndicator>
+      <mat-button-toggle value="grid" i18n-aria-label aria-label="Kacheln"><mat-icon>grid_view</mat-icon></mat-button-toggle>
+      <mat-button-toggle value="list" i18n-aria-label aria-label="Liste"><mat-icon>view_list</mat-icon></mat-button-toggle>
     </mat-button-toggle-group>
   </div>
 
-  @if (loading() || uploading()) {
-    <mat-progress-bar mode="indeterminate" />
+  @if (showRecent()) {
+    <section class="recent" aria-labelledby="recent-heading">
+      <h2 id="recent-heading" i18n>Zuletzt gespielt</h2>
+      <div class="recent-row">
+        @for (p of recent(); track p.id) {
+          <a class="recent-card" [routerLink]="open(p)">
+            <div class="recent-thumb">
+              @if (thumb(p); as src) {
+                <img [src]="src" alt="" loading="lazy" />
+              } @else {
+                <mat-icon>{{ p.type === 'CHORD_SHEET' ? 'queue_music' : 'description' }}</mat-icon>
+              }
+            </div>
+            <span class="title">{{ p.title }}</span>
+          </a>
+        }
+      </div>
+    </section>
   }
 
-  <p class="count">{{ total() }} {{ total() === 1 ? 'Stück' : 'Stücke' }}</p>
+  @if (uploadPercent() !== null) {
+    <mat-progress-bar mode="determinate" [value]="uploadPercent()" i18n-aria-label aria-label="Hochladen" />
+    <p class="upload-status" role="status" i18n>Hochladen … {{ uploadPercent() }} %</p>
+  } @else if (loading() || uploading()) {
+    <mat-progress-bar mode="indeterminate" />
+    @if (uploading()) { <p class="upload-status" role="status" i18n>Dateien werden verarbeitet …</p> }
+  }
 
-  @if (!loading() && items().length === 0) {
+  @if (selecting()) {
+    <div class="selection-bar" role="toolbar" i18n-aria-label aria-label="Auswahl">
+      <button mat-icon-button (click)="stopSelecting()" i18n-aria-label aria-label="Auswahl beenden"><mat-icon>close</mat-icon></button>
+      <span class="selection-count" aria-live="polite" i18n>{{ selected().size }} ausgewählt</span>
+      <span class="spacer"></span>
+      <button mat-button (click)="selectAll()" i18n>Alle {{ shown().length }}</button>
+      <app-add-to-setlist [pieceIds]="selectedIds()" (added)="stopSelecting()" />
+      <button mat-flat-button (click)="bulkOpen.set(true)" [disabled]="selected().size === 0">
+        <mat-icon>edit</mat-icon> <ng-container i18n>Bearbeiten</ng-container>
+      </button>
+    </div>
+  } @else {
+    @if (unreachable()) {
+      <p class="offline-note" role="status"><mat-icon>cloud_off</mat-icon> <ng-container i18n>Keine Verbindung zum Server – hier sind die Stücke, die offline verfügbar sind.</ng-container></p>
+    }
+    <p class="count" i18n>{shownTotal(), plural, =1 {1 Stück} other {{{ shownTotal() }} Stücke}}</p>
+  }
+
+  @if (!loading() && shown().length === 0) {
     <div class="empty">
       <mat-icon>music_note</mat-icon>
-      @if (activeFilterCount() || query()) {
-        <p>Nichts gefunden.</p>
+      @if (offlineOnly() && !query()) {
+        <p i18n>Noch nichts offline verfügbar. Schalte bei einem Stück oder einer Setlist „Offline verfügbar“ ein.</p>
+      } @else if (activeFilterCount() || query() || offlineOnly()) {
+        <p i18n>Nichts gefunden.</p>
       } @else {
-        <p>Noch keine Noten. PDFs oder Bilder hierher ziehen oder <strong>Importieren</strong> tippen.</p>
+        <p i18n>Noch keine Noten. PDFs oder Bilder hierher ziehen oder <strong>Importieren</strong> tippen.</p>
       }
     </div>
   }
 
   @if (view() === 'grid') {
     <div class="grid">
-      @for (p of items(); track p.id) {
-        <a class="card" [routerLink]="['/pieces', p.id]">
+      @for (p of shown(); track p.id) {
+        <div class="card-wrap" [class.selected]="isSelected(p)">
+        <a class="card" [routerLink]="selecting() ? null : open(p)" (click)="onCardClick($event, p)"
+           [attr.tabindex]="selecting() ? 0 : null" [attr.role]="selecting() ? 'button' : null"
+           (keydown.enter)="onCardKey($event, p)" (keydown.space)="onCardKey($event, p)"
+           (pointerdown)="onCardDown($event, p)" (pointermove)="onCardMove($event)" (pointerup)="cancelPress()"
+           (pointercancel)="cancelPress()" (pointerleave)="cancelPress()" (contextmenu)="onCardContext($event, p)"
+           [attr.aria-pressed]="selecting() ? isSelected(p) : null">
           <div class="thumb">
             @if (thumb(p); as src) {
               <img [src]="src" [alt]="p.title" loading="lazy" />
@@ -114,28 +201,57 @@
             }
           </div>
           <div class="meta">
-            <div class="title">{{ p.title }}</div>
+            <div class="title">@if (offline.isPiecePinned(p.id)) {<mat-icon class="pinned" i18n-aria-label aria-label="Offline verfügbar">offline_pin</mat-icon> }@if (sharingLabel(p); as s) {<mat-icon class="pinned" [attr.aria-label]="s" [title]="s">{{ p.ownerName ? 'group' : 'share' }}</mat-icon> }{{ p.title }}</div>
             <div class="sub">{{ people(p) }}{{ p.year ? ' · ' + p.year : '' }}</div>
+            @if (p.ownerName) { <div class="sub owner">{{ sharedBy(p.ownerName) }}</div> }
           </div>
         </a>
+        @if (selecting()) {
+          <mat-icon class="check" aria-hidden="true">{{ isSelected(p) ? 'check_circle' : 'radio_button_unchecked' }}</mat-icon>
+        } @else {
+          <button mat-icon-button class="fav" [class.on]="p.favourite" [attr.aria-pressed]="p.favourite" [attr.aria-label]="favouriteLabel(p)"
+                  (click)="toggleFavourite($event, p)"><mat-icon>star</mat-icon></button>
+          <a mat-icon-button class="edit" [routerLink]="['/pieces', p.id]" [attr.aria-label]="editLabel(p.title)"><mat-icon>edit</mat-icon></a>
+        }
+        </div>
       }
     </div>
   } @else {
     <div class="list">
-      @for (p of items(); track p.id) {
-        <a class="row" [routerLink]="['/pieces', p.id]">
-          <mat-icon>{{ p.type === 'CHORD_SHEET' ? 'queue_music' : 'description' }}</mat-icon>
-          <span class="title">{{ p.title }}</span>
+      @for (p of shown(); track p.id) {
+        <div class="row-wrap" [class.selected]="isSelected(p)">
+        <a class="row" [routerLink]="selecting() ? null : open(p)" (click)="onCardClick($event, p)"
+           [attr.tabindex]="selecting() ? 0 : null" [attr.role]="selecting() ? 'button' : null"
+           (keydown.enter)="onCardKey($event, p)" (keydown.space)="onCardKey($event, p)"
+           (pointerdown)="onCardDown($event, p)" (pointermove)="onCardMove($event)" (pointerup)="cancelPress()"
+           (pointercancel)="cancelPress()" (pointerleave)="cancelPress()" (contextmenu)="onCardContext($event, p)"
+           [attr.aria-pressed]="selecting() ? isSelected(p) : null">
+          @if (selecting()) {
+            <mat-icon>{{ isSelected(p) ? 'check_circle' : 'radio_button_unchecked' }}</mat-icon>
+          } @else {
+            <mat-icon>{{ p.type === 'CHORD_SHEET' ? 'queue_music' : 'description' }}</mat-icon>
+          }
+          <span class="title">@if (sharingLabel(p); as s) {<mat-icon class="shared" [attr.aria-label]="s" [title]="s">{{ p.ownerName ? 'group' : 'share' }}</mat-icon> }{{ p.title }}</span>
           <span class="sub">{{ people(p) }}</span>
           <span class="sub">{{ p.genres?.join(', ') }}</span>
           <span class="sub year">{{ p.year }}</span>
           <span class="sub key">{{ p.key }}</span>
         </a>
+        <button mat-icon-button class="fav" [class.on]="p.favourite" [attr.aria-pressed]="p.favourite" [attr.aria-label]="favouriteLabel(p)"
+                (click)="toggleFavourite($event, p)"><mat-icon>star</mat-icon></button>
+        <a mat-icon-button [routerLink]="['/pieces', p.id]" [attr.aria-label]="editLabel(p.title)"><mat-icon>edit</mat-icon></a>
+        </div>
       }
     </div>
   }
 
-  @if (hasMore()) {
-    <div class="more"><button mat-stroked-button (click)="loadMore()" [disabled]="loading()">Mehr laden</button></div>
+  @if (hasMore() && !offlineOnly()) {
+    <div class="more"><button mat-stroked-button (click)="loadMore()" [disabled]="loading()" i18n>Mehr laden</button></div>
   }
 </section>
+
+@defer (when bulkOpen()) {
+  @if (bulkOpen()) {
+    <app-bulk-edit [ids]="selectedIds()" [facets]="facets()" (done)="bulkDone($event)" (closed)="bulkOpen.set(false)" />
+  }
+}

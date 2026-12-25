@@ -54,9 +54,11 @@ class BandTest {
     private Peer connect(String code, String role) throws Exception {
         if (client == null) client = vertx.createWebSocketClient();
         BlockingQueue<JsonNode> inbox = new LinkedBlockingQueue<>();
+        // The handler is set in the connect callback, on the event loop, so a message the server sends
+        // right after the handshake is not lost before the test thread gets the socket.
         WebSocket ws = client.connect(base.getPort(), base.getHost(), "/api/v1/band/sessions/" + code + "/live?role=" + role)
+                .onSuccess(s -> s.textMessageHandler(t -> inbox.add(JSON.readTree(t))))
                 .toCompletionStage().toCompletableFuture().get(5, TimeUnit.SECONDS);
-        ws.textMessageHandler(t -> inbox.add(JSON.readTree(t)));
         open.add(ws);
         return new Peer(ws, inbox);
     }

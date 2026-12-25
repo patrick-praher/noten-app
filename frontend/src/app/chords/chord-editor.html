@@ -1,0 +1,52 @@
+<header class="head">
+  <a mat-icon-button [routerLink]="isNew() ? ['/'] : ['/pieces', id(), 'chords']" i18n-aria-label aria-label="Zurück"><mat-icon>arrow_back</mat-icon></a>
+  <h1>@if (isNew()) { <ng-container i18n>Akkorde einfügen</ng-container> } @else { <ng-container i18n>Text bearbeiten</ng-container> } @if (piece(); as p) { <small>{{ p.title }}</small> }</h1>
+  <span class="spacer"></span>
+  <input #file type="file" hidden [accept]="accept" (change)="openFile(file)" />
+  <button mat-stroked-button type="button" (click)="file.click()"><mat-icon>upload_file</mat-icon> <ng-container i18n>Datei öffnen</ng-container></button>
+  <button mat-flat-button type="button" [disabled]="!canSave()" (click)="save()"><mat-icon>save</mat-icon> <ng-container i18n>Speichern</ng-container></button>
+</header>
+@if (saving() || loading()) { <mat-progress-bar mode="indeterminate" /> }
+
+<div class="layout">
+  <section class="input">
+    @if (isNew()) {
+      <div class="meta">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label i18n>Titel</mat-label>
+          <input matInput required maxlength="300" [ngModel]="title()" (ngModelChange)="setTitle($event)" />
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label i18n>Interpret</mat-label>
+          <input matInput maxlength="300" [ngModel]="artist()" (ngModelChange)="setArtist($event)" />
+        </mat-form-field>
+      </div>
+    }
+    <mat-form-field appearance="outline" class="text" subscriptSizing="dynamic">
+      <mat-label i18n>Lied mit Akkorden</mat-label>
+      <textarea matInput [ngModel]="text()" (ngModelChange)="text.set($event)" spellcheck="false"
+                i18n-placeholder placeholder="Text mit Akkorden darüber einfügen, z. B.&#10;&#10;[Verse 1]&#10;G            D&#10;Morning light on the river&#10;&#10;oder ChordPro: [G]Morning light [D]on the river"></textarea>
+    </mat-form-field>
+    @if (text().trim()) {
+      <p class="info">
+        <mat-icon inline>{{ conversion().wasChordPro ? 'check_circle' : 'auto_fix_high' }}</mat-icon>
+        @if (conversion().wasChordPro) { <ng-container i18n>ChordPro erkannt – wird so gespeichert.</ng-container> }
+        @else { <ng-container i18n>Akkorde über dem Text erkannt – wird als ChordPro gespeichert.</ng-container> }
+      </p>
+    }
+    <p class="legal" i18n>Nur Lieder einfügen, für die du die Rechte hast (eigene Arrangements, freie Lieder, eigene Kopien).</p>
+  </section>
+
+  <section class="output">
+    <mat-button-toggle-group [value]="tab()" (change)="tab.set($event.value)" hideSingleSelectionIndicator i18n-aria-label aria-label="Ansicht">
+      <mat-button-toggle value="preview"
+ i18n>Vorschau</mat-button-toggle>
+      <mat-button-toggle value="chordpro">ChordPro</mat-button-toggle>
+    </mat-button-toggle-group>
+    @if (tab() === 'preview') {
+      <app-song-view class="preview" [song]="song()" />
+    } @else {
+      <pre class="chordpro">{{ conversion().chordPro }}</pre>
+    }
+  </section>
+</div>

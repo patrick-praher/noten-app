@@ -1,4 +1,4 @@
-# Noten App – Technical Requirements
+# Notenbank – Technical Requirements
 
 Status: Draft v0.1 (2026-12-22)
 
@@ -60,7 +60,7 @@ docs/           requirements, ADRs, user docs
 - File storage: abstraction `FileStore` with two implementations: local filesystem
   (default) and S3-compatible (MinIO). Files addressed by content hash (SHA-256) → dedup.
 - PDF processing: **Apache PDFBox** (metadata, text layer, page count, thumbnail rendering).
-- OCR (advanced): **Tesseract** via Tess4J, run asynchronously.
+- OCR (advanced): **Tesseract** (command line program in the backend image), run asynchronously.
 - Async jobs: Quarkus scheduler / `@Blocking` workers with a DB-backed job table
   (status visible to the client) for extraction, OCR, thumbnailing.
 - Security: **OIDC** (`quarkus-oidc`), Keycloak as default IdP (Dev Services in dev).
@@ -82,7 +82,11 @@ docs/           requirements, ADRs, user docs
   display mode, screen wake lock (`navigator.wakeLock`), offline cache for pinned
   pieces/setlists (advanced).
 - Target device: Android tablet 10–13", Chrome, portrait and landscape. Secondary: desktop browser.
-- Tests: Vitest/Jest unit tests, Playwright E2E (incl. tablet viewport emulation).
+- Tests: Vitest unit tests; Playwright E2E on the production build at tablet sizes (installable,
+  offline app shell, languages, touch targets ≥ 48 px) and Lighthouse CI (accessibility 100,
+  best practices ≥ 90), both against recorded API answers.
+- i18n: Angular `$localize`, German source texts, English loaded at runtime (one build, switch
+  in the app); CI fails on untranslated texts.
 
 ### 3.4 Build, CI, deployment
 
@@ -102,6 +106,7 @@ docs/           requirements, ADRs, user docs
 | **SheetFile** | id, piece, storage key, mime type, sha256, size, page count, page range (for songbooks), original filename |
 | **ChordSheet** | id, piece, ChordPro source text, original key, capo, tuning (default `E A D G B E`), preferred accidentals |
 | **PieceSettings** (per user) | transpose offset, capo, crop margins, rotation, display mode, zoom, scroll speed |
+| **UserPreferences** (per user) | defaults: display mode, full screen on open, chord font size, columns, chord diagrams (pedal keys stay on the device) |
 | **Setlist** | id, name, date, ordered entries (piece + optional per-entry transpose/notes) |
 | **Annotation** (advanced) | id, sheetFile, page, layer, vector data (JSON: strokes, text, stamps) |
 | **Bookmark / LinkPoint** (advanced) | id, sheetFile, page, region, label, target |
@@ -173,6 +178,11 @@ Priority: **E** = essential (MVP), **A** = advanced.
 - **FR-43 (E)** Chord diagrams for **standard tuning (E A D G B E)**: diagram bar showing all
   chords used in the song (after transposition), tap on a chord to enlarge; several voicings
   per chord. Chord shapes come from an open-licensed chord database (e.g. `chords-db`, MIT).
+- **FR-43a (E)** Piano chord diagrams for the sounding chords (no capo), notes spelled from
+  the chord (`F#m7b5` → F# A C E), tap for the next inversion; slash chords with the bass below.
+- **FR-43b (E)** Strumming patterns: `{x_strum: D-DU-UDU}` for the song or inside a section
+  (aliases `strum`, `strumming`), "Strumming: …" header lines on import; presets per meter;
+  counting under the arrows and a play-along at the song's tempo.
 - **FR-44 (A)** Auto-scroll with speed derived from tempo/duration; pedal pauses/resumes.
 - **FR-45 (A)** Alternative tunings (Drop D, DADGAD, half-step down), left-handed diagrams,
   ukulele.
@@ -222,15 +232,17 @@ Priority: **E** = essential (MVP), **A** = advanced.
 | `GET /pieces` | search/filter/sort/paginate (`q`, `type`, `artist`, `genre`, `yearFrom`, `yearTo`, `key`, `tag`, `instrument`, `sort`, `page`, `size`) |
 | `POST /pieces` | create piece (metadata only) |
 | `GET/PUT/PATCH/DELETE /pieces/{id}` | read/update/delete |
-| `POST /pieces/import` | multipart upload of files → creates pieces + extraction jobs |
+| `POST /pieces/import` | multipart upload of files → creates pieces and extracts metadata in the same transaction (recorded as a finished job) |
 | `GET /pieces/{id}/files/{fileId}` | download (Range + ETag) |
 | `GET /pieces/{id}/files/{fileId}/pages/{n}/thumbnail` | thumbnail |
 | `GET/PUT /pieces/{id}/chordsheet` | ChordPro source |
-| `POST /chordsheets/convert` | plain text → ChordPro |
-| `GET /pieces/{id}/metadata-suggestions`, `POST …/{sid}/accept` | extraction results |
-| `GET/PUT /pieces/{id}/settings` | per-user view settings (transpose, capo, crop…) |
+| *(client-side)* | plain text → ChordPro conversion runs in the browser (`chords/convert.ts`) for a live preview |
+| `GET /pieces/{id}/metadata-suggestions`, `POST …/{sid}/accept`, `POST …/{sid}/reject` | extraction results; values ≥ 0.75 confidence fill empty fields on import |
+| `POST /pieces/{id}/extract` | run extraction again in the background (202 + job) |
+| `GET/PUT /pieces/{id}/settings` | per-user view settings (transpose, capo, strumming pattern, last page, display mode, font size) |
+| `GET/PUT /me/preferences` | per-user defaults for all pieces |
 | `GET /facets` | values + counts for filters (artists, genres, years, tags) |
-| `GET/POST /setlists`, `GET/PUT/DELETE /setlists/{id}` | setlists |
+| `GET/POST /setlists`, `GET/PUT/DELETE /setlists/{id}`, `POST /setlists/{id}/entries` | setlists (PUT replaces name, date and the ordered entries; append needs no version) |
 | `GET /chords/{name}?tuning=standard` | chord diagram voicings |
 | `GET /jobs/{id}` | async job status |
 

@@ -1,0 +1,5 @@
+# only the build output goes into the image
+*
+!Dockerfile
+!nginx.conf
+!dist/frontend/browser/

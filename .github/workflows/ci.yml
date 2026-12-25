@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
 
 permissions:
@@ -54,5 +55,92 @@ jobs:
           distribution: temurin
           java-version: 21
       - run: npm ci
+      - run: npm run lint
+      # every German text has an English translation
+      - run: npm run i18n:check
       - run: npm test -- --watch=false
       - run: npm run build
+      # production build on tablet sizes, API answers from quality/fixtures (no backend needed):
+      # installable PWA, offline app shell, languages, touch targets ≥ 48 px
+      - run: npm run e2e
+      # accessibility 100 and best practices ≥ 90 on every screen
+      - run: npm run lighthouse
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: quality-reports
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+            frontend/.lighthouseci
+          retention-days: 7
+
+  images:
+    name: Container images
+    needs: [api, backend, frontend]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      # images are only published from main and version tags; pull requests just build them
+      PUBLISH: ${{ github.event_name == 'push' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build backend
+        working-directory: backend
+        run: ./mvnw -B -q package -DskipTests
+      - name: Build frontend
+        working-directory: frontend
+        run: npm ci && npm run build
+
+      # the backend image installs Tesseract (apt-get), which runs emulated for arm64
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        if: env.PUBLISH == 'true'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta-backend
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/notenbank-backend
+          tags: &tags |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha
+      - id: meta-frontend
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/notenbank-frontend
+          tags: *tags
+
+      - uses: docker/build-push-action@v7
+        with:
+          context: backend
+          file: backend/src/main/docker/Dockerfile.jvm
+          platforms: linux/amd64,linux/arm64
+          push: ${{ env.PUBLISH == 'true' }}
+          tags: ${{ steps.meta-backend.outputs.tags }}
+          labels: ${{ steps.meta-backend.outputs.labels }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: frontend
+          platforms: linux/amd64,linux/arm64
+          push: ${{ env.PUBLISH == 'true' }}
+          tags: ${{ steps.meta-frontend.outputs.tags }}
+          labels: ${{ steps.meta-frontend.outputs.labels }}

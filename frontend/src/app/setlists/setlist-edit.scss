@@ -1,0 +1,42 @@
+.page { padding: 16px; max-width: 900px; margin: 0 auto; }
+.head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.name { flex: 1 1 240px; }
+.date { width: 180px; }
+.spacer { flex: 0 0 0; }
+.progress { height: 4px; margin: 8px 0 0; }
+.summary { margin: 8px 0; color: var(--mat-sys-on-surface-variant); }
+
+.entries { list-style: none; margin: 0 0 16px; padding: 0; }
+.entry {
+  display: flex; align-items: center; gap: 4px; min-height: 64px; padding: 4px 0;
+  border-bottom: 1px solid var(--mat-sys-outline-variant); background: var(--mat-sys-surface);
+}
+.handle { cursor: grab; touch-action: none; color: var(--mat-sys-on-surface-variant); }
+.no { width: 2ch; text-align: right; color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-label-large); }
+.piece {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 8px; min-height: 48px;
+  border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+  &:hover { background: var(--mat-sys-surface-container); }
+  mat-icon { color: var(--mat-sys-on-surface-variant); flex: none; }
+}
+.text { display: flex; flex-direction: column; min-width: 0; }
+.title { font: var(--mat-sys-title-medium); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+small { color: var(--mat-sys-on-surface-variant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.notes { width: clamp(120px, 28%, 260px); }
+.empty { padding: 24px 8px; color: var(--mat-sys-on-surface-variant); }
+.add { width: 100%; }
+.hint { margin-left: 8px; }
+
+.placeholder { min-height: 64px; background: var(--mat-sys-surface-container-high); border-radius: 8px; }
+.cdk-drag-preview {
+  display: flex; align-items: center; gap: 4px; background: var(--mat-sys-surface-container-high);
+  border-radius: 8px; box-shadow: var(--mat-sys-level3);
+}
+.cdk-drag-animating, .entries.cdk-drop-list-dragging .entry:not(.cdk-drag-placeholder) { transition: transform 200ms ease; }
+
+@media (max-width: 600px) {
+  .notes { display: none; }
+}
+
+/* sharing (#34) */
+.summary mat-icon.shared { font-size: 18px; width: 18px; height: 18px; vertical-align: -4px; }

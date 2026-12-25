@@ -26,6 +26,21 @@ cd frontend && npm install && npm start
 To try it on an Android tablet in the same network: `npm start -- --host 0.0.0.0`
 and open `http://<your-computer-ip>:4200` in Chrome.
 
+## Login during development
+
+Dev and test mode run **without login** (`notenbank.auth.enabled=false`); all data belongs to the user `local`.
+To try the real OIDC flow locally, register `http://localhost:4200/api/v1/auth/callback` at your
+provider and start the backend with
+
+```bash
+./mvnw quarkus:dev -Dnotenbank.auth.enabled=true \
+  -Dquarkus.oidc.auth-server-url=https://sso.example.org/webman/sso \
+  -Dquarkus.oidc.client-id=… -Dquarkus.oidc.credentials.secret=… \
+  -Dquarkus.http.host-validation.require-localhost=false
+```
+
+Tests with login use `@TestProfile(AuthEnabledProfile.class)` and `@TestSecurity`.
+
 ## Contract first
 
 `api/openapi.yaml` is the single source of truth for the REST API.
@@ -45,7 +60,28 @@ The running backend serves the contract unchanged at `/q/openapi`.
 ```bash
 cd backend && ./mvnw verify       # unit + @QuarkusTest REST tests against PostgreSQL
 cd frontend && npm test -- --watch=false
+cd frontend && npm run lint           # ESLint incl. template accessibility rules
+cd frontend && npm run i18n:check     # every German text has an English translation
+# production build on tablet sizes (needs Google Chrome; the API answers are recorded, no backend)
+cd frontend && npm run build && npm run e2e         # installable PWA, offline, languages, touch targets ≥ 48 px
+cd frontend && npm run lighthouse                   # accessibility 100, best practices ≥ 90
 ```
+
+The recorded API answers in `frontend/quality/fixtures/api.json` were made with invented pieces:
+`node quality/serve.mjs --api http://localhost:8080 --record quality/fixtures/api.json` forwards
+`/api` to a dev backend and records every answer while you click through the app.
+
+## Texts and languages
+
+German is the language of the source; English comes from `frontend/src/locale/messages.en.json`
+and is loaded at start (the language menu in the toolbar switches and reloads).
+
+- Mark texts in templates with `i18n` (`<span i18n>…</span>`, `i18n-aria-label`, `i18n-placeholder`)
+  and in code with `` $localize`…` ``.
+- A label with a value (`aria-label="{{ title }} spielen"`) cannot be translated in the template:
+  build it in code, `` [attr.aria-label]="playLabel(title)" `` with `` $localize`${title}:title: spielen` ``.
+- `npm run i18n:check` lists texts without English translation (a changed German text gets a new
+  id) – add them to `messages.en.json`.
 
 ## Conventions
 

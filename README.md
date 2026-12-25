@@ -1,7 +1,7 @@
 # Notenbank 🎼
 
-**Bank on your notes.** – In German a *Notenbank* is a central bank, and *Noten* are bank notes
-as well as sheet music: this one keeps the second kind safe.
+**Every note accounted for.** – In German a *Notenbank* is a central bank, and *Noten* are bank
+notes as well as sheet music: this one keeps the second kind safe.
 
 Self-hosted sheet music and guitar chord/tab reader, optimised for Android tablets.
 

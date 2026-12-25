@@ -79,6 +79,20 @@ export class AnnotationStore {
     this.pages.update((p) => ({ ...p, [page]: (p[page] ?? []).filter((a) => !ids.has(a.id)) }));
   }
 
+  /**
+   * Changes the drawings of these pages at once, e.g. when a page is turned (#75). Not an undo
+   * step: undo would bring back drawings that no longer fit the page.
+   */
+  transform(pages: readonly number[], fn: (page: number, item: Annotation) => Annotation): void {
+    const current = this.pages();
+    const touched = pages.filter((p) => current[p]?.length);
+    if (!touched.length) return;
+    this.pages.update((all) => ({ ...all, ...Object.fromEntries(touched.map((p) => [p, all[p].map((a) => fn(p, a))])) }));
+    this.history.clear();
+    this.version.update((v) => v + 1);
+    touched.forEach((p) => this.schedule(p));
+  }
+
   undo(): void {
     const c = this.history.undo();
     if (c) this.apply(c.page, c.before);

@@ -1,4 +1,4 @@
-<div class="viewer" [class.night]="prefs.value().nightMode">
+<div class="viewer" [class.night]="prefs.value().nightMode" [style.--page-filter]="pageFilter()">
   <div #stage class="stage" [class.fit-width]="layout().fitWidth"
        (pointerdown)="onPointerDown($event)" (pointerup)="onPointerUp($event)"
        (pointercancel)="onPointerUp($event)">
@@ -197,6 +197,41 @@
           <ng-container i18n>Zuerst erscheint die obere Hälfte der nächsten Seite, unten bleibt das Ende dieser Seite stehen.</ng-container>
         } @else {
           <ng-container i18n>Nur in der Ansicht „Eine Seite“.</ng-container>
+        }
+      </p>
+
+      <div class="adjust">
+        <span class="crop-label" i18n>Helligkeit</span>
+        <mat-slider class="crop-slider" min="0.5" max="1.5" step="0.05">
+          <input matSliderThumb [value]="pieceView().brightness" (valueChange)="setBrightness($event)" i18n-aria-label aria-label="Helligkeit" />
+        </mat-slider>
+        <span class="crop-value">{{ percent(pieceView().brightness) }} %</span>
+        <span class="crop-label" i18n>Kontrast</span>
+        <mat-slider class="crop-slider" min="0.5" max="2" step="0.05">
+          <input matSliderThumb [value]="pieceView().contrast" (valueChange)="setContrast($event)" i18n-aria-label aria-label="Kontrast" />
+        </mat-slider>
+        <span class="crop-value">{{ percent(pieceView().contrast) }} %</span>
+      </div>
+      <div class="row">
+        <button mat-button (click)="resetAdjustments()" [disabled]="pieceView().brightness === 1 && pieceView().contrast === 1" i18n>Wie gespeichert</button>
+      </div>
+
+      <h3 i18n>Seiten drehen</h3>
+      <div class="row">
+        <button mat-stroked-button (click)="turnPages(-90)" [disabled]="!pageCount()">
+          <mat-icon>rotate_left</mat-icon> <ng-container i18n>Links</ng-container>
+        </button>
+        <button mat-stroked-button (click)="turnPages(90)" [disabled]="!pageCount()">
+          <mat-icon>rotate_right</mat-icon> <ng-container i18n>Rechts</ng-container>
+        </button>
+        <button mat-button (click)="turnPages(90, true)" [disabled]="!pageCount()" i18n>Alle Seiten rechts drehen</button>
+        <button mat-button (click)="resetRotation()" [disabled]="!pieceView().rotations.length" i18n>Nicht drehen</button>
+      </div>
+      <p class="hint">
+        @if (layout().pagesPerView === 2) {
+          <ng-container i18n>Dreht beide Seiten im Blick, mit Zeichnungen und Sprungmarken.</ng-container>
+        } @else {
+          <ng-container i18n>Dreht die Seite im Blick, mit Zeichnungen und Sprungmarken.</ng-container>
         }
       </p>
 

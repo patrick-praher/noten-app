@@ -5,7 +5,7 @@
 Self-hosted sheet music and guitar chord/tab reader, optimised for Android tablets.
 
 - **Sheet music** (PDF/images) for piano and other instruments: fast page turning with tap,
-  swipe or Bluetooth pedal, setlists, bookmarks and jump marks (D.S./Coda), half-page turns, margin cropping, night mode, auto-scroll and a metronome with the
+  swipe or Bluetooth pedal, setlists, bookmarks and jump marks (D.S./Coda), half-page turns, margin cropping, page rotation, brightness/contrast, night mode, auto-scroll and a metronome with the
   piece's tempo.
 - **Guitar chord sheets/tabs** (ChordPro): transpose, capo, simple chords for beginners, key detection, chord diagrams for standard, Drop D, DADGAD, Open G, half step down and ukulele (also left-handed),
   auto-scroll.

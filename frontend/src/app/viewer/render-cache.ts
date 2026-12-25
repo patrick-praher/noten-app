@@ -25,7 +25,8 @@ export class RenderCache {
   setBox(box: RenderBox): void {
     const c = box.crop;
     const crop = c ? `${c.top},${c.right},${c.bottom},${c.left}` : '';
-    const key = `${Math.round(box.width)}x${Math.round(box.height)}@${box.dpr}:${box.fitWidth}:${crop}`;
+    const turned = [...(box.rotations ?? [])].map(([p, a]) => `${p}:${a}`).join(',');
+    const key = `${Math.round(box.width)}x${Math.round(box.height)}@${box.dpr}:${box.fitWidth}:${crop}:${turned}`;
     if (key !== this.boxKey) {
       this.boxKey = key;
       this.box = box;

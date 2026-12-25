@@ -61,6 +61,13 @@ public class PieceSettingsEntity extends PanacheEntityBase {
 
     /** JSON array of LinkPoint */
     public String links;
+
+    /** JSON array of PageRotation (#75) */
+    public String rotations;
+
+    public Float brightness;
+    public Float contrast;
+
     @Column(name = "updated_at", nullable = false)
     public Instant updatedAt;
 

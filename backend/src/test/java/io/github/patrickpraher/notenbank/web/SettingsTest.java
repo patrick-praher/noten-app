@@ -61,6 +61,27 @@ class SettingsTest {
     }
 
     @Test
+    void rotationBrightnessAndContrast() {
+        String id = piece();
+        given().contentType(ContentType.JSON).body(Map.of(
+                        "rotations", java.util.List.of(Map.of("page", 3, "angle", 90), Map.of("page", 0, "angle", 180),
+                                Map.of("page", 3, "angle", 270)),
+                        "brightness", 1.2, "contrast", 1.5))
+                .put("/api/v1/pieces/" + id + "/settings").then().statusCode(200)
+                // one entry per page, the last one wins, sorted by page
+                .body("rotations.page", contains(0, 3)).body("rotations.angle", contains(180, 270));
+        given().get("/api/v1/pieces/" + id + "/settings").then()
+                .body("rotations.angle", contains(180, 270)).body("brightness", is(1.2f)).body("contrast", is(1.5f));
+
+        given().contentType(ContentType.JSON).body(Map.of("rotations", java.util.List.of(Map.of("page", 0, "angle", 135))))
+                .put("/api/v1/pieces/" + id + "/settings").then().statusCode(400);
+        given().contentType(ContentType.JSON).body(Map.of("brightness", 3))
+                .put("/api/v1/pieces/" + id + "/settings").then().statusCode(400);
+        given().contentType(ContentType.JSON).body(Map.of("contrast", 0.1))
+                .put("/api/v1/pieces/" + id + "/settings").then().statusCode(400);
+    }
+
+    @Test
     void bookmarksAndJumpMarks() {
         String id = piece();
         Map<String, Object> link = Map.of("page", 2, "x", 0.9, "y", 0.85, "targetPage", 0, "targetY", 0.3, "label", "D.S.");

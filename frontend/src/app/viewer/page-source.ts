@@ -4,6 +4,7 @@ import { fitScale } from './navigation';
 import type { Crop } from '../shared/view-settings';
 import { croppedSize, isCropped } from './page-display';
 import { loadBytes, offlineObjectUrl } from '../shared/offline';
+import { Angle, Rotations, turnedSize } from './rotation';
 
 /** Largest canvas we render (bytes); keeps memory in check on tablets with high pixel density. */
 const MAX_CANVAS_PIXELS = 4096 * 4096;
@@ -13,13 +14,17 @@ export interface RenderBox {
   height: number;
   fitWidth: boolean;
   dpr: number;
-  /** margins cut off (#20) */
+  /** margins cut off (#20), of the turned page */
   crop?: Crop | null;
+  /** pages shown turned (#75) */
+  rotations?: Rotations;
 }
 
 /** One page of a piece, either a PDF page or an image file. */
 interface PageRef {
-  render(box: RenderBox): Promise<HTMLCanvasElement>;
+  render(box: RenderBox, angle: Angle): Promise<HTMLCanvasElement>;
+  /** size as stored (not turned), in any unit */
+  size(): Promise<{ width: number; height: number }>;
 }
 
 /** All pages of a piece across its files (PDFs and images) as one sequence. */
@@ -51,7 +56,13 @@ export class PageSource {
   }
 
   render(index: number, box: RenderBox): Promise<HTMLCanvasElement> {
-    return this.pages[index].render(box);
+    return this.pages[index].render(box, box.rotations?.get(index) ?? 0);
+  }
+
+  /** Height / width of a page as stored, before it is turned. */
+  async aspect(index: number): Promise<number> {
+    const { width, height } = await this.pages[index].size();
+    return height / width;
   }
 
   destroy(): void {
@@ -86,10 +97,18 @@ class PdfPage implements PageRef {
 
   constructor(private readonly doc: PDFDocumentProxy, private readonly number: number) {}
 
-  async render(box: RenderBox): Promise<HTMLCanvasElement> {
+  async size(): Promise<{ width: number; height: number }> {
+    this.page ??= this.doc.getPage(this.number);
+    const { width, height } = (await this.page).getViewport({ scale: 1 });
+    return { width, height };
+  }
+
+  async render(box: RenderBox, angle: Angle): Promise<HTMLCanvasElement> {
     this.page ??= this.doc.getPage(this.number);
     const page = await this.page;
-    const base = page.getViewport({ scale: 1 });
+    // pdf.js turns the page (on top of the turn stored in the PDF) and swaps width and height
+    const rotation = (page.rotate + angle) % 360;
+    const base = page.getViewport({ scale: 1, rotation });
     const crop = isCropped(box.crop) ? box.crop : null;
     const shown = croppedSize(base.width, base.height, crop);
     const cssScale = fitScale(shown.width, shown.height, box.width, box.height, box.fitWidth);
@@ -97,6 +116,7 @@ class PdfPage implements PageRef {
     // the viewport is moved so that the cropped area starts at the canvas origin
     const viewport = page.getViewport({
       scale,
+      rotation,
       offsetX: crop ? -crop.left * base.width * scale : 0,
       offsetY: crop ? -crop.top * base.height * scale : 0,
     });
@@ -112,11 +132,18 @@ class ImagePage implements PageRef {
 
   constructor(private readonly url: string) {}
 
-  async render(box: RenderBox): Promise<HTMLCanvasElement> {
+  async size(): Promise<{ width: number; height: number }> {
     this.image ??= loadImage(this.url);
     const img = await this.image;
+    return { width: img.naturalWidth, height: img.naturalHeight };
+  }
+
+  async render(box: RenderBox, angle: Angle): Promise<HTMLCanvasElement> {
+    this.image ??= loadImage(this.url);
+    const img = await this.image;
+    const turned = turnedSize(img.naturalWidth, img.naturalHeight, angle);
     const crop = isCropped(box.crop) ? box.crop : null;
-    const shown = croppedSize(img.naturalWidth, img.naturalHeight, crop);
+    const shown = croppedSize(turned.width, turned.height, crop);
     const cssScale = fitScale(shown.width, shown.height, box.width, box.height, box.fitWidth);
     const scale = limitScale(cssScale * box.dpr, shown.width, shown.height);
     const canvas = createCanvas(shown.width * scale, shown.height * scale, shown.width * cssScale, shown.height * cssScale);
@@ -124,8 +151,12 @@ class ImagePage implements PageRef {
     ctx.fillStyle = 'white';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(img, (crop?.left ?? 0) * img.naturalWidth, (crop?.top ?? 0) * img.naturalHeight, shown.width, shown.height,
-      0, 0, canvas.width, canvas.height);
+    // the turned image at this scale, moved so that the cropped area starts at the origin
+    ctx.scale(scale, scale);
+    ctx.translate(-(crop?.left ?? 0) * turned.width, -(crop?.top ?? 0) * turned.height);
+    ctx.translate(turned.width / 2, turned.height / 2);
+    ctx.rotate((angle * Math.PI) / 180);
+    ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
     return canvas;
   }
 }

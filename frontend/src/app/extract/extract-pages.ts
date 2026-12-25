@@ -12,32 +12,31 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist';
-import { FilesService, Piece, PiecesService, Problem, SheetFile, SplitPart } from '../api';
+import { FilesService, Piece, PiecesService, Problem, SheetFile } from '../api';
 import { fileUrl } from '../shared/urls';
 import { openPdf, pageRange } from '../viewer/page-source';
-import { DraftPart, fromSuggestions, isSkipped, problem, toggleStart, toRequest, withRanges } from './split-parts';
+import { allPages, describePages, togglePage } from './selection';
 import { loadTileWidth, neighbourPage, pinchStep, saveTileWidth, TILE_WIDTHS, zoomStep } from './zoom';
 
 /** Holding a page this long opens it large */
 const LONG_PRESS_MS = 500;
 
 /**
- * Splits a songbook PDF into pieces: tap the page where a new piece starts, give each part a
- * title, or take the parts over from the PDF's bookmarks.
+ * Makes a new piece from pages of a PDF: tap the pages to take over, give the piece a title.
+ * The server copies them into a new PDF; the original stays as it is.
  */
 @Component({
-  selector: 'app-split-file',
+  selector: 'app-extract-pages',
   imports: [
     RouterLink, FormsModule, MatButtonModule, MatCheckboxModule, MatFormFieldModule, MatIconModule,
     MatInputModule, MatProgressBarModule, MatSnackBarModule,
   ],
-  templateUrl: './split-file.html',
-  styleUrl: './split-file.scss',
+  templateUrl: './extract-pages.html',
+  styleUrl: './extract-pages.scss',
   host: { '(document:keydown)': 'onKey($event)' },
 })
-export class SplitFile {
+export class ExtractPages {
   readonly magnifyLabel = (page: number) => $localize`Seite ${page}:page: groß anzeigen`;
-  readonly includeLabel = (n: number) => $localize`Stück ${n}:part: übernehmen`;
   readonly pageLabel = (page: number) => $localize`Seite ${page}:page:`;
   private readonly piecesApi = inject(PiecesService);
   private readonly filesApi = inject(FilesService);
@@ -53,17 +52,13 @@ export class SplitFile {
   readonly from = signal(1);
   readonly to = signal(1);
   readonly pages = computed(() => Array.from({ length: this.to() - this.from() + 1 }, (_, i) => this.from() + i));
-  readonly drafts = signal<DraftPart[]>([]);
-  readonly parts = computed(() => withRanges(this.drafts(), this.from(), this.to()));
-  readonly starts = computed(() => new Map(this.parts().map((p, i) => [p.firstPage, i + 1])));
-  /** pages before the first part: not taken over */
-  readonly skipped = computed(() => (page: number) => isSkipped(this.parts(), page));
-  readonly suggestions = signal<SplitPart[]>([]);
-  /** the original stays by default: deleting it is a choice */
-  readonly keepOriginal = signal(true);
+  /** pages to take over */
+  readonly selected = signal<ReadonlySet<number>>(new Set());
+  readonly count = computed(() => this.selected().size);
+  readonly summary = computed(() => describePages(this.selected()));
+  readonly title = signal('');
+  readonly ready = computed(() => this.count() > 0 && this.title().trim().length > 0);
   readonly busy = signal(false);
-  readonly problem = computed(() => problem(this.parts()));
-  readonly count = computed(() => this.parts().filter((p) => p.include).length);
 
   /** Width of a page tile in CSS pixels, adjustable and remembered on the device */
   readonly tileWidth = signal(loadTileWidth());
@@ -112,7 +107,7 @@ export class SplitFile {
       next: async (p) => {
         const f = p.files.find((x) => x.id === fileId);
         if (!f || f.mimeType !== 'application/pdf') {
-          this.fail($localize`Nur PDF-Dateien können aufgeteilt werden`);
+          this.fail($localize`Seiten lassen sich nur aus PDF-Dateien übernehmen`);
           return;
         }
         try {
@@ -128,37 +123,25 @@ export class SplitFile {
         const { first, last } = pageRange(f, this.doc.numPages);
         this.from.set(first);
         this.to.set(last);
-        this.drafts.set([{ firstPage: first, title: p.title, include: true }]);
-        this.filesApi.getSplitSuggestions({ pieceId: p.id, fileId: f.id }).subscribe((s) => {
-          this.suggestions.set(s);
-          if (s.length > 1) this.applySuggestions();
-        });
       },
       error: () => this.fail($localize`Stück nicht gefunden`),
     });
   }
 
   tileLabel(page: number): string {
-    const n = this.starts().get(page);
-    if (n) return $localize`Seite ${page}:page:, Beginn von Stück ${n}:part:`;
-    return this.skipped()(page) ? $localize`Seite ${page}:page:, wird nicht übernommen` : $localize`Seite ${page}:page:`;
+    return this.selected().has(page) ? $localize`Seite ${page}:page:, ausgewählt` : $localize`Seite ${page}:page:`;
   }
 
   toggle(page: number): void {
-
-    this.drafts.update((d) => toggleStart(d, page, this.from()));
+    this.selected.update((s) => togglePage(s, page));
   }
 
-  applySuggestions(): void {
-    this.drafts.set(fromSuggestions(this.suggestions()));
+  selectAll(): void {
+    this.selected.set(allPages(this.from(), this.to()));
   }
 
-  setTitle(firstPage: number, title: string): void {
-    this.drafts.update((d) => d.map((p) => (p.firstPage === firstPage ? { ...p, title } : p)));
-  }
-
-  setInclude(firstPage: number, include: boolean): void {
-    this.drafts.update((d) => d.map((p) => (p.firstPage === firstPage ? { ...p, include } : p)));
+  selectNone(): void {
+    this.selected.set(new Set());
   }
 
   zoom(delta: number): void {
@@ -274,23 +257,20 @@ export class SplitFile {
     return Math.hypot(a.x - b.x, a.y - b.y);
   }
 
-  scrollTo(page: number): void {
-    document.getElementById(`page-${page}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }
-
-  split(): void {
+  create(): void {
     const p = this.piece();
     const f = this.file();
-    if (!p || !f || this.problem()) return;
+    if (!p || !f || !this.ready() || this.busy()) return;
     this.busy.set(true);
-    this.filesApi.splitFile({
+    const title = this.title().trim();
+    this.filesApi.extractPages({
       pieceId: p.id,
       fileId: f.id,
-      splitRequest: { parts: toRequest(this.parts()), keepOriginal: this.keepOriginal() },
+      extractRequest: { title, pages: [...this.selected()].sort((a, b) => a - b) },
     }).subscribe({
       next: (created) => {
-        this.snack.open(created.length === 1 ? $localize`1 Stück erstellt` : $localize`${created.length}:count: Stücke erstellt`, undefined, { duration: 3000 });
-        this.router.navigate(['/']);
+        this.snack.open($localize`„${title}:title:“ erstellt`, undefined, { duration: 3000 });
+        this.router.navigate(['/pieces', created.id]);
       },
       error: (e: HttpErrorResponse) => {
         this.busy.set(false);

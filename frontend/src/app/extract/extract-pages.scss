@@ -5,7 +5,7 @@
   .spacer { flex: 1; }
 }
 .layout { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr minmax(320px, 420px); }
-@media (max-width: 900px) { .layout { grid-template-columns: 1fr; grid-template-rows: 1fr auto; } .parts { max-height: 45vh; } }
+@media (max-width: 900px) { .layout { grid-template-columns: 1fr; grid-template-rows: 1fr auto; } .side { max-height: 45vh; } }
 .pages { overflow: auto; padding: 0 16px 16px; touch-action: pan-x pan-y; }
 .pages-bar { display: flex; align-items: center; gap: 4px; position: sticky; top: 0; z-index: 2;
              background: var(--mat-sys-surface); .spacer { flex: 1; } .hint { margin: 8px 0; } }
@@ -14,7 +14,10 @@
   position: relative; border: 2px solid transparent; border-radius: 6px; justify-self: center;
   .hit { display: block; padding: 0; border: 0; background: none; cursor: pointer; -webkit-touch-callout: none; user-select: none; }
   canvas { display: block; width: var(--tile); height: auto; background: white; box-shadow: var(--mat-sys-level1); border-radius: 4px; }
-  &.start { border-color: var(--mat-sys-primary); border-left-width: 6px; }
+  &.selected { border-color: var(--mat-sys-primary); background: var(--mat-sys-primary-container); }
+  .check { position: absolute; top: -8px; left: -10px; display: grid; place-items: center; width: 28px; height: 28px;
+           border-radius: 14px; background: var(--mat-sys-primary); color: var(--mat-sys-on-primary);
+           mat-icon { font-size: 20px; width: 20px; height: 20px; } }
   // 48 px to tap, the visible circle stays small so it covers less of the page
   .magnify { position: absolute; top: 0; right: 0; width: 48px; height: 48px; padding: 8px; border: 0;
              cursor: pointer; background: none; color: var(--mat-sys-on-surface);
@@ -22,25 +25,13 @@
                         background: color-mix(in srgb, var(--mat-sys-surface-container-high) 85%, transparent); } }
   .number { position: absolute; bottom: 4px; right: 6px; font: var(--mat-sys-label-small);
             background: var(--mat-sys-surface-container-high); padding: 0 4px; border-radius: 4px; }
-  .badge { position: absolute; top: -8px; left: -10px; }
-  &.skipped canvas { opacity: 0.4; }
-  .skip { position: absolute; top: 40%; left: 50%; transform: translateX(-50%); white-space: nowrap; pointer-events: none;
-          font: var(--mat-sys-label-small); padding: 2px 6px; border-radius: 4px;
-          background: var(--mat-sys-surface-container-high); color: var(--mat-sys-on-surface-variant); }
+
 }
-.badge {
-  display: inline-grid; place-items: center; min-width: 24px; height: 24px; border-radius: 12px;
-  background: var(--mat-sys-primary); color: var(--mat-sys-on-primary); font: var(--mat-sys-label-medium);
-}
-.parts { overflow: auto; padding: 8px 16px 16px; border-left: 1px solid var(--mat-sys-outline-variant); }
-.part {
-  display: flex; align-items: center; gap: 8px; margin-bottom: 8px;
-  .title { flex: 1; }
-  .range { width: 96px; flex: none; justify-content: flex-end; white-space: nowrap; }
-  &.excluded .badge { background: var(--mat-sys-outline); }
-}
+.side { overflow: auto; padding: 12px 16px 16px; border-left: 1px solid var(--mat-sys-outline-variant);
+        display: flex; flex-direction: column; gap: 8px;
+        .title { width: 100%; } .selection { margin: 4px 0 0; font: var(--mat-sys-body-large); }
+        .select-buttons { display: flex; gap: 4px; flex-wrap: wrap; } .create { align-self: flex-start; } }
 .hint { color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-small); }
-.problem { color: var(--mat-sys-error); }
 
 .large { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column;
          background: color-mix(in srgb, var(--mat-sys-scrim) 85%, transparent); }

@@ -90,13 +90,6 @@
   },
   "body": "e30="
  },
- "GET /api/v1/pieces/00000000-0000-4000-8000-000000000001/files/00000000-0000-4000-8000-000000000020/outline": {
-  "status": 200,
-  "headers": {
-   "content-type": "application/json"
-  },
-  "body": "W10="
- },
  "GET /api/v1/pieces/00000000-0000-4000-8000-000000000003/files/00000000-0000-4000-8000-000000000021/thumbnail": {
   "status": 200,
   "headers": {

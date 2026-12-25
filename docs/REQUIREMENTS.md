@@ -125,7 +125,7 @@ Priority: **E** = essential (MVP), **A** = advanced.
   "Chords over lyrics" plain text (the format used by ultimate-guitar.com and similar sites)
   is converted to ChordPro automatically.
 - **FR-3 (E)** Duplicate detection by file hash; warn on similar title+artist.
-- **FR-4 (A)** Split a songbook PDF into several pieces by page ranges without copying the file.
+- **FR-4 (A)** Make a new piece from selected pages of a PDF (any pages, not only consecutive ones); the pages are copied into a new PDF and the original stays.
 - **FR-5 (A)** Export/backup the whole library (ZIP with files + JSON metadata) and re-import it.
 
 ### 5.2 Metadata

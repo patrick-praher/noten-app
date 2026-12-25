@@ -1,0 +1,84 @@
+<header class="head">
+  <button mat-icon-button [routerLink]="['/pieces', id()]" i18n-aria-label aria-label="Zurück"><mat-icon>arrow_back</mat-icon></button>
+  <h1><ng-container i18n>Seiten übernehmen</ng-container> @if (piece(); as p) { <small>{{ p.title }}</small> }</h1>
+</header>
+@if (busy() || !piece()) { <mat-progress-bar mode="indeterminate" /> }
+
+@if (piece()) {
+  <div class="layout">
+    <section class="pages" i18n-aria-label aria-label="Seiten" (wheel)="onWheel($event)"
+             (pointerdown)="onGridPointerDown($event)" (pointermove)="onGridPointerMove($event)"
+             (pointerup)="onGridPointerUp($event)" (pointercancel)="onGridPointerUp($event)">
+      <div class="pages-bar">
+        <p class="hint" i18n>Tippe die Seiten an, die in die neue PDF kommen. Gedrückt halten oder <mat-icon inline>zoom_in</mat-icon> vergrößert sie.</p>
+        <span class="spacer"></span>
+        <button mat-icon-button type="button" (click)="zoom(-1)" [disabled]="minZoom()" i18n-aria-label aria-label="Seiten kleiner"><mat-icon>zoom_out</mat-icon></button>
+        <button mat-icon-button type="button" (click)="zoom(1)" [disabled]="maxZoom()" i18n-aria-label aria-label="Seiten größer"><mat-icon>zoom_in</mat-icon></button>
+      </div>
+      <div class="grid" [style.--tile.px]="tileWidth()">
+        @for (page of pages(); track page) {
+          <div class="tile" [class.selected]="selected().has(page)">
+            <button type="button" class="hit" [id]="'page-' + page"
+                    [attr.aria-pressed]="selected().has(page)" (click)="onTileClick(page)"
+                    (pointerdown)="onTileDown($event, page)" (pointermove)="onTileMove($event)"
+                    (pointerup)="cancelPress()" (pointercancel)="cancelPress()" (pointerleave)="cancelPress()"
+                    (contextmenu)="$event.preventDefault()"
+                    [attr.aria-label]="tileLabel(page)">
+              <canvas #thumb [attr.data-page]="page" width="132" height="171"></canvas>
+            </button>
+            <span class="number">{{ page }}</span>
+            @if (selected().has(page)) { <span class="check"><mat-icon>check</mat-icon></span> }
+            <button type="button" class="magnify" (click)="open(page)" [attr.aria-label]="magnifyLabel(page)">
+              <mat-icon>zoom_in</mat-icon>
+            </button>
+          </div>
+        }
+      </div>
+    </section>
+
+    <form class="side" (ngSubmit)="create()" i18n-aria-label aria-label="Neues Stück">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="title">
+        <mat-label i18n>Titel des neuen Stücks</mat-label>
+        <input matInput name="title" [ngModel]="title()" (ngModelChange)="title.set($event)" maxlength="300" required />
+      </mat-form-field>
+      <p class="selection">
+        @if (count()) {
+          <ng-container i18n>{count(), plural, =1 {1 Seite} other {{{ count() }} Seiten}}: {{ summary() }}</ng-container>
+        } @else {
+          <ng-container i18n>Noch keine Seite ausgewählt</ng-container>
+        }
+      </p>
+      <div class="select-buttons">
+        <button mat-button type="button" (click)="selectAll()" i18n>Alle auswählen</button>
+        <button mat-button type="button" (click)="selectNone()" [disabled]="!count()" i18n>Auswahl aufheben</button>
+      </div>
+      <button mat-flat-button type="submit" class="create" [disabled]="busy() || !ready()">
+        <mat-icon>picture_as_pdf</mat-icon> <ng-container i18n>Neue PDF erstellen</ng-container>
+      </button>
+      <p class="hint" i18n>Die Seiten werden in eine neue PDF kopiert. Das neue Stück übernimmt Art, Interpreten, Genres,
+        Tags und Instrumente. Das Original bleibt unverändert.</p>
+    </form>
+  </div>
+}
+
+@if (largePage(); as page) {
+  <div class="large" role="dialog" aria-modal="true" [attr.aria-label]="pageLabel(page)">
+    <div class="large-bar">
+      <button mat-icon-button type="button" (click)="close()" i18n-aria-label aria-label="Schließen"><mat-icon>close</mat-icon></button>
+      <span class="large-title"><ng-container i18n>Seite {{ page }} von {{ to() }}</ng-container></span>
+      <span class="spacer"></span>
+      <mat-checkbox [checked]="selected().has(page)" (change)="toggle(page)">
+        <ng-container i18n>Seite übernehmen</ng-container>
+      </mat-checkbox>
+    </div>
+    <div class="large-body">
+      <button mat-icon-button class="nav prev" type="button" (click)="browse(-1)" [disabled]="!hasNeighbour(-1)" i18n-aria-label aria-label="Vorherige Seite">
+        <mat-icon>chevron_left</mat-icon>
+      </button>
+      <div class="large-page"><canvas #large></canvas></div>
+      <button mat-icon-button class="nav next" type="button" (click)="browse(1)" [disabled]="!hasNeighbour(1)" i18n-aria-label aria-label="Nächste Seite">
+        <mat-icon>chevron_right</mat-icon>
+      </button>
+    </div>
+  </div>
+}

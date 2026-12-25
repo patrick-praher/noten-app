@@ -59,7 +59,7 @@ export class PieceEdit {
   private readonly auth = inject(Auth);
   /** Shared with the user to view only (#34) */
   readonly readOnly = computed(() => this.piece()?.access === Access.VIEW);
-  /** Only the owner deletes, splits and shares (an older server sends no access: the own piece) */
+  /** Only the owner deletes and shares (an older server sends no access: the own piece) */
   readonly isOwner = computed(() => (this.piece()?.access ?? Access.OWNER) === Access.OWNER);
   /** Sharing needs other users, so login */
   readonly canShare = computed(() => !!this.auth.user()?.authEnabled);
@@ -110,7 +110,8 @@ export class PieceEdit {
     return f.pageCount === 1 ? $localize`1 Seite` : $localize`${f.pageCount}:count: Seiten`;
   }
 
-  canSplit(f: SheetFile): boolean {
+  /** pages of a PDF can be taken into a new piece – by anyone who sees it, the result is their own */
+  canExtract(f: SheetFile): boolean {
     const pages = (f.lastPage ?? f.pageCount ?? 1) - (f.firstPage ?? 1) + 1;
     return f.mimeType === 'application/pdf' && pages > 1;
   }

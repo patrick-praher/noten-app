@@ -104,7 +104,7 @@ export class ChordViewer {
   });
   readonly suggestedCapo = computed(() => {
     const p = this.playback();
-    return p ? suggestCapo(p.soundingChords) : null;
+    return p ? suggestCapo(p.soundingChords, this.prefs.value().easyF) : null;
   });
   /** beats per bar and tempo for the strumming pattern */
   readonly beats = computed(() => beatsOf(this.piece()?.timeSignature ?? this.source()?.meta['time']));
@@ -239,6 +239,10 @@ export class ChordViewer {
 
   toggleLeftHanded(): void {
     this.prefs.update({ leftHanded: !this.prefs.value().leftHanded });
+  }
+
+  toggleEasyF(): void {
+    this.prefs.update({ easyF: !this.prefs.value().easyF });
   }
 
   setDiagrams(diagrams: 'off' | Instrument): void {

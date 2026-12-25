@@ -102,11 +102,11 @@ class SettingsTest {
     @Test
     void preferences() {
         given().contentType(ContentType.JSON).body(Map.of("displayMode", "width", "autoFullscreen", false,
-                        "chordFontSize", 1.35, "chordColumns", 2, "diagrams", "piano", "largeDiagrams", true, "nightMode", true, "leftHanded", true))
+                        "chordFontSize", 1.35, "chordColumns", 2, "diagrams", "piano", "largeDiagrams", true, "nightMode", true, "leftHanded", true, "easyF", false))
                 .put("/api/v1/me/preferences").then().statusCode(200).body("updatedAt", notNullValue());
         given().get("/api/v1/me/preferences").then().statusCode(200)
                 .body("displayMode", is("width")).body("autoFullscreen", is(false)).body("chordColumns", is(2))
-                .body("diagrams", is("piano")).body("largeDiagrams", is(true)).body("nightMode", is(true)).body("leftHanded", is(true));
+                .body("diagrams", is("piano")).body("largeDiagrams", is(true)).body("nightMode", is(true)).body("leftHanded", is(true)).body("easyF", is(false));
         given().contentType(ContentType.JSON).body(Map.of("chordColumns", 3))
                 .put("/api/v1/me/preferences").then().statusCode(400);
     }

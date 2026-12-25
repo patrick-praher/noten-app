@@ -100,9 +100,13 @@ describe('capo', () => {
     expect(suggestCapo(['Ab', 'Db', 'Eb', 'Fm'])).toBe(1);       // G C D Em
   });
 
-  it('counts F as an open shape', () => {
+  it('counts F as an open shape unless the player finds it hard', () => {
     expect(suggestCapo(['C', 'F', 'G', 'Am'])).toBeNull();
     expect(openShapeRatio(['F', 'C', 'G'], 0)).toBe(1);
+    expect(openShapeRatio(['F', 'C', 'G'], 0, false)).toBeCloseTo(2 / 3);
+    expect(openShapeRatio(['Bb', 'Eb', 'F', 'Gm'], 0, false)).toBe(0);
+    expect(suggestCapo(['F#', 'B', 'C#', 'D#m'], false)).toBe(4); // D G A Bm
+    expect(suggestCapo(['C', 'F', 'G', 'Am'], false)).toBe(5); // G C D Em
   });
 
   it('does not suggest a capo for open songs', () => {

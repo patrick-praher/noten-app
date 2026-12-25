@@ -105,28 +105,29 @@ export function transposeChord(text: string, steps: number, key?: string | null,
   return root + c.quality + bass;
 }
 
-/**
- * Open-position chord shapes a beginner can play without a full barré.
- * F counts as open: most players use the small F (xx3211) instead of the barré.
- */
+/** Open-position chord shapes a beginner can play without a full barré. */
 const OPEN_SHAPES = new Set([
-  'C', 'A', 'G', 'E', 'D', 'F', 'Am', 'Em', 'Dm',
+  'C', 'A', 'G', 'E', 'D', 'Am', 'Em', 'Dm',
   'C7', 'A7', 'G7', 'E7', 'D7', 'B7', 'Am7', 'Em7', 'Dm7', 'Cmaj7', 'Amaj7', 'Dmaj7', 'Fmaj7', 'Gmaj7',
   'Asus2', 'Asus4', 'Dsus2', 'Dsus4', 'Esus4', 'Cadd9', 'Gsus4', 'A7sus4', 'E7sus4',
 ]);
 
-function isOpenShape(chord: string): boolean {
+function isOpenShape(chord: string, easyF: boolean): boolean {
   const c = parseChord(chord);
   if (!c) return true; // N.C. and friends don't need a shape
-  return OPEN_SHAPES.has(c.root + c.quality);
+  const shape = c.root + c.quality;
+  return OPEN_SHAPES.has(shape) || (easyF && shape === 'F');
 }
 
-/** Share of chords that are open shapes when played with this capo (0–1). */
-export function openShapeRatio(chords: string[], capo: number): number {
+/**
+ * Share of chords that are open shapes when played with this capo (0–1). With easyF the F counts
+ * as open (a per-user preference): many players use the small F (xx3211) instead of the barré.
+ */
+export function openShapeRatio(chords: string[], capo: number, easyF = true): number {
   const real = chords.filter(isChord);
   if (!real.length) return 1;
   // shapes are named with sharps, like the shape set (and every chord chart)
-  const open = real.filter((c) => isOpenShape(transposeChord(c, -capo, null, 'sharp'))).length;
+  const open = real.filter((c) => isOpenShape(transposeChord(c, -capo, null, 'sharp'), easyF)).length;
   return open / real.length;
 }
 
@@ -134,13 +135,13 @@ export function openShapeRatio(chords: string[], capo: number): number {
  * Capo position (1–7) that turns the most chords into open shapes, if it is clearly better
  * than playing without capo; otherwise null. Lower frets win ties.
  */
-export function suggestCapo(chords: string[]): number | null {
+export function suggestCapo(chords: string[], easyF = true): number | null {
   const unique = [...new Set(chords)];
-  const base = openShapeRatio(unique, 0);
+  const base = openShapeRatio(unique, 0, easyF);
   let best: number | null = null;
   let bestRatio = base;
   for (let capo = 1; capo <= 7; capo++) {
-    const ratio = openShapeRatio(unique, capo);
+    const ratio = openShapeRatio(unique, capo, easyF);
     if (ratio > bestRatio + 0.0001) {
       best = capo;
       bestRatio = ratio;

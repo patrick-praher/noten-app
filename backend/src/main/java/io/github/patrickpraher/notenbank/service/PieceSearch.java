@@ -36,23 +36,35 @@ public class PieceSearch {
     /** Text of the pages (text layer or OCR): only whole-word prefixes, trigrams would match OCR noise */
     private static final String PAGE_VECTOR = "to_tsvector('simple', f_unaccent(p.page_text))";
 
+    /** Favourite and last played are the owner's on the piece, everyone else's in piece_user_state */
+    private static final String FAVOURITE = "(case when p.owner = :me then p.favourite else coalesce((select st.favourite"
+            + " from piece_user_state st where st.user_id = :me and st.piece_id = p.id), false) end)";
+    private static final String LAST_PLAYED = "(case when p.owner = :me then p.last_played_at else (select st.last_played_at"
+            + " from piece_user_state st where st.user_id = :me and st.piece_id = p.id) end)";
+
     private final EntityManager em;
     private final CurrentUser user;
+    private final Access access;
 
-    public PieceSearch(EntityManager em, CurrentUser user) {
+    public PieceSearch(EntityManager em, CurrentUser user, Access access) {
         this.em = em;
         this.user = user;
+        this.access = access;
     }
 
     public record Criteria(String q, PieceType type, Instrument instrument, String artist, String composer,
                            String genre, String tag, String key, Integer yearFrom, Integer yearTo,
-                           Boolean favourite, Boolean played, PieceSort sort, int page, int size) {
+                           Boolean favourite, Boolean played, Boolean shared, PieceSort sort, int page, int size) {
     }
 
     public PiecePage search(Criteria c) {
         Map<String, Object> params = new HashMap<>();
-        params.put("owner", user.id());
-        StringBuilder where = new StringBuilder(" from piece p where p.owner = :owner");
+        params.put("me", user.id());
+        // own pieces and those shared with the user (#34)
+        StringBuilder where = new StringBuilder(" from piece p where " + Access.READABLE);
+        if (c.shared() != null) {
+            where.append(c.shared() ? " and p.owner <> :me" : " and p.owner = :me");
+        }
 
         if (c.type() != null) {
             where.append(" and p.type = :type");
@@ -92,10 +104,10 @@ public class PieceSearch {
         }
 
         if (Boolean.TRUE.equals(c.favourite())) {
-            where.append(" and p.favourite");
+            where.append(" and ").append(FAVOURITE);
         }
         if (Boolean.TRUE.equals(c.played())) {
-            where.append(" and p.last_played_at is not null");
+            where.append(" and ").append(LAST_PLAYED).append(" is not null");
         }
 
         List<String> tokens = tokenize(c.q());
@@ -130,7 +142,7 @@ public class PieceSearch {
             case COMPOSER -> creditSort("COMPOSER") + " nulls last, lower(p.title), p.id";
             case YEAR -> "p.release_year nulls last, lower(p.title), p.id";
             case CREATED -> "p.created_at desc, p.id";
-            case LAST_PLAYED -> "p.last_played_at desc nulls last, lower(p.title), p.id";
+            case LAST_PLAYED -> LAST_PLAYED + " desc nulls last, lower(p.title), p.id";
             case RELEVANCE -> "(" + rank + ") desc, lower(p.title), p.id";
         };
 
@@ -150,7 +162,7 @@ public class PieceSearch {
                 .collect(Collectors.toMap(e -> e.id, Function.identity()));
 
         PiecePage page = new PiecePage();
-        page.setItems(ids.stream().map(byId::get).map(PieceMapper::toSummary).toList());
+        page.setItems(access.decorate(ids.stream().map(byId::get).map(PieceMapper::toSummary).toList()));
         page.setPage(c.page());
         page.setSize(c.size());
         page.setTotalItems(total);
@@ -159,31 +171,31 @@ public class PieceSearch {
 
     public Facets facets() {
         Facets f = new Facets();
-        f.setTypes(facet("select p.type, count(*) from piece p where p.owner = :owner group by 1 order by 2 desc, 1"));
+        f.setTypes(facet("select p.type, count(*) from piece p where " + Access.READABLE + " group by 1 order by 2 desc, 1"));
         f.setInstruments(facet("select i.instrument, count(distinct p.id) from piece p join piece_instrument i on i.piece_id = p.id"
-                + " where p.owner = :owner group by 1 order by 2 desc, 1"));
+                + " where " + Access.READABLE + " group by 1 order by 2 desc, 1"));
         f.setArtists(personFacet("ARTIST"));
         f.setComposers(personFacet("COMPOSER"));
         f.setGenres(facet("select min(g.name), count(distinct p.id) from piece p join piece_genre g on g.piece_id = p.id"
-                + " where p.owner = :owner group by lower(g.name) order by 2 desc, 1"));
+                + " where " + Access.READABLE + " group by lower(g.name) order by 2 desc, 1"));
         f.setTags(facet("select min(t.name), count(distinct p.id) from piece p join piece_tag t on t.piece_id = p.id"
-                + " where p.owner = :owner group by lower(t.name) order by 2 desc, 1"));
-        f.setKeys(facet("select p.musical_key, count(*) from piece p where p.owner = :owner and p.musical_key is not null"
+                + " where " + Access.READABLE + " group by lower(t.name) order by 2 desc, 1"));
+        f.setKeys(facet("select p.musical_key, count(*) from piece p where " + Access.READABLE + " and p.musical_key is not null"
                 + " group by 1 order by 2 desc, 1"));
-        f.setYears(facet("select cast(p.release_year as varchar), count(*) from piece p where p.owner = :owner"
+        f.setYears(facet("select cast(p.release_year as varchar), count(*) from piece p where " + Access.READABLE + ""
                 + " and p.release_year is not null group by p.release_year order by p.release_year"));
         return f;
     }
 
     private List<FacetValue> personFacet(String role) {
         return facet("select pe.name, count(distinct p.id) from piece p join piece_credit c on c.piece_id = p.id"
-                + " join person pe on pe.id = c.person_id where p.owner = :owner and c.role = '" + role + "'"
+                + " join person pe on pe.id = c.person_id where " + Access.READABLE + " and c.role = '" + role + "'"
                 + " group by pe.name order by 2 desc, 1");
     }
 
     private List<FacetValue> facet(String sql) {
         @SuppressWarnings("unchecked")
-        List<Object[]> rows = em.createNativeQuery(sql).setParameter("owner", user.id()).getResultList();
+        List<Object[]> rows = em.createNativeQuery(sql).setParameter("me", user.id()).getResultList();
         return rows.stream().map(r -> {
             FacetValue v = new FacetValue();
             v.setValue(String.valueOf(r[0]));

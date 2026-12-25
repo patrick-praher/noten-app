@@ -99,6 +99,13 @@ export class App {
     }
   }
 
+  /** Who sees or edits all of the user's pieces (#34); loaded on demand */
+  async shareLibrary(): Promise<void> {
+    const { ShareDialog } = await import('./shared/share-dialog');
+    const saved = await firstValueFrom(this.dialog.open(ShareDialog, { data: { kind: 'library' }, maxWidth: '95vw' }).afterClosed());
+    if (saved) this.snack.open($localize`Freigabe gespeichert`, undefined, { duration: 3000 });
+  }
+
   logout(): void {
     void this.auth.logout();
   }

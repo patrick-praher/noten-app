@@ -52,7 +52,7 @@ public class MediaService {
 
     @Transactional
     public PieceMedia upload(UUID pieceId, Path file, String filename, String title) throws IOException {
-        pieces.get(pieceId);
+        pieces.editable(pieceId);
         AudioType type = AudioType.detect(file)
                 .orElseThrow(() -> new NotSupportedException("Not an audio file (MP3, M4A/AAC, OGG or WAV)"));
         String sha = ImportService.sha256(file);
@@ -70,7 +70,7 @@ public class MediaService {
 
     @Transactional
     public PieceMedia addLink(UUID pieceId, VideoLinkInput in) {
-        pieces.get(pieceId);
+        pieces.editable(pieceId);
         Video v = parseYouTube(in.getUrl())
                 .orElseThrow(() -> new BadRequestException("Not a YouTube link: " + in.getUrl()));
         PieceMediaEntity m = new PieceMediaEntity();
@@ -89,6 +89,7 @@ public class MediaService {
 
     @Transactional
     public void delete(UUID pieceId, UUID mediaId) {
+        pieces.editable(pieceId);
         PieceMediaEntity m = find(pieceId, mediaId);
         m.delete();
         PieceMediaEntity.getEntityManager().flush();

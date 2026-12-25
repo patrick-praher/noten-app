@@ -13,7 +13,6 @@ import io.github.patrickpraher.notenbank.storage.FileStore;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.OptimisticLockException;
 import jakarta.transaction.Transactional;
-import jakarta.ws.rs.NotFoundException;
 import org.jboss.logging.Logger;
 
 import java.io.IOException;
@@ -30,20 +29,37 @@ public class PieceService {
 
     private final CurrentUser user;
     private final FileStore fileStore;
+    private final Access access;
 
-    public PieceService(CurrentUser user, FileStore fileStore) {
+    public PieceService(CurrentUser user, FileStore fileStore, Access access) {
         this.user = user;
         this.fileStore = fileStore;
+        this.access = access;
     }
 
+    /** The piece if the user can see it (own or shared, #34), else 404 */
     public PieceEntity get(UUID id) {
-        return PieceEntity.findByIdAndOwner(id, user.id())
-                .orElseThrow(() -> new NotFoundException("Piece " + id + " not found"));
+        return access.readable(id);
+    }
+
+    /** The piece if the user may change it: 404 without access, 403 when shared to view only */
+    public PieceEntity editable(UUID id) {
+        return access.editable(id);
+    }
+
+    /** The user's own piece (deleting, sharing, splitting): 403 when it is only shared */
+    public PieceEntity owned(UUID id) {
+        return access.owned(id);
+    }
+
+    /** The piece for the API, with the user's access, its owner and their own favourite */
+    public Piece api(PieceEntity e) {
+        return access.decorate(PieceMapper.toApi(e));
     }
 
     @Transactional
     public Piece find(UUID id) {
-        return PieceMapper.toApi(get(id));
+        return api(get(id));
     }
 
     @Transactional
@@ -52,12 +68,12 @@ public class PieceService {
         e.owner = user.id();
         PieceMapper.apply(input, e);
         e.persist();
-        return PieceMapper.toApi(e);
+        return api(e);
     }
 
     @Transactional
     public Piece update(UUID id, long expectedVersion, PieceInput input) {
-        PieceEntity e = get(id);
+        PieceEntity e = editable(id);
         if (e.version != expectedVersion) {
             throw new OptimisticLockException("Piece was changed in the meantime (version "
                     + e.version + ", you sent " + expectedVersion + ")");
@@ -65,21 +81,21 @@ public class PieceService {
         PieceMapper.apply(input, e);
         e.touch();
         PieceEntity.getEntityManager().flush(); // increments version
-        return PieceMapper.toApi(e);
+        return api(e);
     }
 
     /**
-     * Adds and removes list values on several pieces in one transaction. All pieces must belong
-     * to the user, otherwise nothing changes (404).
+     * Adds and removes list values on several pieces in one transaction. The user must be allowed
+     * to edit all of them (own or shared to edit), otherwise nothing changes (404 or 403).
      *
      * @return the number of pieces that actually changed
      */
     @Transactional
     public int bulkUpdate(BulkUpdate u) {
         List<UUID> ids = u.getPieceIds().stream().distinct().toList();
-        List<PieceEntity> list = PieceEntity.list("id in ?1 and owner = ?2", ids, user.id());
-        if (list.size() != ids.size()) {
-            throw new NotFoundException((ids.size() - list.size()) + " of the pieces do not exist");
+        List<PieceEntity> list = new ArrayList<>();
+        for (UUID id : ids) {
+            list.add(editable(id));
         }
         int changed = 0;
         for (PieceEntity p : list) {
@@ -132,24 +148,27 @@ public class PieceService {
         return result;
     }
 
-    /** Without touching the version: an open editor can still save. */
+    /** Without touching the version: an open editor can still save. Per user for shared pieces. */
     @Transactional
     public void setFavourite(UUID id, boolean favourite) {
         if (PieceEntity.update("favourite = ?1 where id = ?2 and owner = ?3", favourite, id, user.id()) == 0) {
-            throw new NotFoundException("Piece " + id + " not found");
+            get(id); // 404 unless shared with the user
+            access.saveState(id, favourite, null);
         }
     }
 
     @Transactional
     public void played(UUID id) {
-        if (PieceEntity.update("lastPlayedAt = ?1 where id = ?2 and owner = ?3", Instant.now(), id, user.id()) == 0) {
-            throw new NotFoundException("Piece " + id + " not found");
+        Instant now = Instant.now();
+        if (PieceEntity.update("lastPlayedAt = ?1 where id = ?2 and owner = ?3", now, id, user.id()) == 0) {
+            get(id);
+            access.saveState(id, null, now);
         }
     }
 
     @Transactional
     public void delete(UUID id) {
-        PieceEntity e = get(id);
+        PieceEntity e = owned(id);
         List<SheetFileEntity> files = List.copyOf(e.files);
         List<String> recordings = PieceMediaEntity.audioShas(id);
         PieceMediaEntity.delete("pieceId", id);

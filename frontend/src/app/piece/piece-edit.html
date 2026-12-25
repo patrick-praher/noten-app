@@ -5,18 +5,32 @@
       <h1>{{ p.title }}</h1>
       <span class="spacer"></span>
       <app-offline-toggle [piece]="p" />
-      <button mat-icon-button type="button" (click)="remove()" i18n-aria-label aria-label="Löschen"><mat-icon>delete</mat-icon></button>
+      @if (isOwner()) {
+        @if (canShare()) {
+          <button mat-icon-button type="button" (click)="share()" [class.on]="p.shared" i18n-aria-label aria-label="Teilen" i18n-matTooltip matTooltip="Teilen"><mat-icon>share</mat-icon></button>
+        }
+        <button mat-icon-button type="button" (click)="remove()" i18n-aria-label aria-label="Löschen"><mat-icon>delete</mat-icon></button>
+      }
       @if (p.type === 'CHORD_SHEET') {
         <a mat-stroked-button [routerLink]="['/pieces', p.id, 'chords', 'edit']"><mat-icon>edit_note</mat-icon> <ng-container i18n>Text</ng-container></a>
         <a mat-stroked-button [routerLink]="['/pieces', p.id, 'chords']"><mat-icon>play_arrow</mat-icon> <ng-container i18n>Spielen</ng-container></a>
       } @else if (p.files.length) {
         <a mat-stroked-button [routerLink]="['/pieces', p.id, 'play']"><mat-icon>play_arrow</mat-icon> <ng-container i18n>Spielen</ng-container></a>
       }
-      <button mat-flat-button type="submit" [disabled]="saving() || form.invalid || form.pristine">
-        <mat-icon>save</mat-icon> <ng-container i18n>Speichern</ng-container>
-      </button>
+      @if (!readOnly()) {
+        <button mat-flat-button type="submit" [disabled]="saving() || form.invalid || form.pristine">
+          <mat-icon>save</mat-icon> <ng-container i18n>Speichern</ng-container>
+        </button>
+      }
     </header>
     @if (saving()) { <mat-progress-bar mode="indeterminate" /> }
+    @if (p.ownerName) {
+      <p class="shared-by" role="status">
+        <mat-icon aria-hidden="true">group</mat-icon>
+        @if (readOnly()) { <ng-container i18n>{{ p.ownerName }} teilt dieses Stück mit dir zum Ansehen.</ng-container> }
+        @else { <ng-container i18n>{{ p.ownerName }} teilt dieses Stück mit dir – du kannst es bearbeiten.</ng-container> }
+      </p>
+    }
 
     <div class="layout">
       <aside class="files">
@@ -26,7 +40,7 @@
             <span>{{ f.filename }}</span>
             <small>{{ pagesLabel(f) }} · {{ (f.size / 1024 / 1024).toFixed(1) }} MB</small>
           </a>
-          @if (canSplit(f)) {
+          @if (canSplit(f) && isOwner()) {
             <a mat-stroked-button class="split" [routerLink]="['/pieces', p.id, 'split', f.id]">
               <mat-icon>call_split</mat-icon> <ng-container i18n>Aufteilen</ng-container>
             </a>
@@ -34,21 +48,23 @@
         } @empty {
           <p class="hint" i18n>Keine Datei</p>
         }
-        @if (p.files.length || p.type === 'CHORD_SHEET') {
+        @if (!readOnly() && (p.files.length || p.type === 'CHORD_SHEET')) {
           <button mat-stroked-button type="button" class="analyse" (click)="reanalyse(form)" [disabled]="analysing()">
             <mat-icon>auto_fix_high</mat-icon> @if (analysing()) { <ng-container i18n>Analysiere …</ng-container> } @else { <ng-container i18n>Neu analysieren</ng-container> }
           </button>
         }
-        <button mat-stroked-button type="button" class="analyse" (click)="lookUpMusicBrainz()">
-          <mat-icon>travel_explore</mat-icon> <ng-container i18n>Bei MusicBrainz suchen</ng-container>
-        </button>
+        @if (!readOnly()) {
+          <button mat-stroked-button type="button" class="analyse" (click)="lookUpMusicBrainz()">
+            <mat-icon>travel_explore</mat-icon> <ng-container i18n>Bei MusicBrainz suchen</ng-container>
+          </button>
+        }
         @if (p.musicBrainzId) {
           <a class="mb-link" [href]="musicBrainzUrl(p.musicBrainzId)" target="_blank" rel="noopener" i18n>Aufnahme bei MusicBrainz ansehen</a>
         }
-        <app-media-editor [pieceId]="p.id" />
+        @if (!readOnly()) { <app-media-editor [pieceId]="p.id" /> }
       </aside>
 
-      <div class="fields">
+      <fieldset class="fields" [disabled]="readOnly()" [class.read-only]="readOnly()">
         @let visible = visibleSuggestions();
         @if (visible.shown.length || visible.hidden || autoApplied()) {
             <section class="suggestions span2" i18n-aria-label aria-label="Vorschläge">
@@ -150,7 +166,7 @@
           <mat-label i18n>Notizen</mat-label>
           <textarea matInput name="notes" [(ngModel)]="draft.notes" rows="4" maxlength="10000"></textarea>
         </mat-form-field>
-      </div>
+      </fieldset>
     </div>
   </form>
 } @else {

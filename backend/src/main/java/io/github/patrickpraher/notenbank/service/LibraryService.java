@@ -158,6 +158,7 @@ public class LibraryService {
                 .sorted(Comparator.comparing((SetlistEntity s) -> s.name.toLowerCase()).thenComparing(s -> s.createdAt))
                 .map(s -> new ExportedSetlist().name(s.name).date(s.date).entries(new ArrayList<>(s.entries.stream()
                         .sorted(Comparator.comparingInt(x -> x.position))
+                        .filter(x -> x.piece.owner.equals(user.id())) // pieces shared by others are not in the backup
                         .map(x -> new ExportedSetlistEntriesInner().pieceId(x.piece.id).notes(x.notes))
                         .toList())))
                 .toList();

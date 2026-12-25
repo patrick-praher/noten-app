@@ -20,6 +20,9 @@ Self-hosted sheet music and guitar chord/tab reader, optimised for Android table
   (dynamics, fingerings, bowings) in layers that can be hidden; undo/redo; saved per page.
 - **Play along** with recordings (MP3, M4A, OGG, WAV) or YouTube videos attached to a piece:
   50–125 % speed at the same pitch, A–B loop; YouTube only loads after a tap (youtube-nocookie.com).
+- **Sharing** (with login): share a piece, a setlist or your whole library with other users, to view
+  or to edit. Drawings, view settings and favourites stay with each person; only the owner deletes
+  and shares. Users can be picked once they have logged in.
 - **Band mode**: one tablet leads, others follow its piece and page live (code or QR code);
   a phone turns the leader's pages. Behind a reverse proxy, WebSockets must be allowed
   ([docs/BAND.md](docs/BAND.md)).

@@ -56,6 +56,6 @@ public class MetadataResource implements MetadataApi {
     @Override
     @Transactional
     public Job extractMetadata(UUID pieceId) {
-        return JobService.toApi(jobs.extractMetadata(pieces.get(pieceId)));
+        return JobService.toApi(jobs.extractMetadata(pieces.editable(pieceId)));
     }
 }

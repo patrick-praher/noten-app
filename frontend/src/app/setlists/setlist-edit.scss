@@ -37,3 +37,6 @@ small { color: var(--mat-sys-on-surface-variant); white-space: nowrap; overflow:
 @media (max-width: 600px) {
   .notes { display: none; }
 }
+
+/* sharing (#34) */
+.summary mat-icon.shared { font-size: 18px; width: 18px; height: 18px; vertical-align: -4px; }

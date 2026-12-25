@@ -28,9 +28,9 @@ public class PiecesResource implements PiecesApi {
     @Override
     public PiecePage listPieces(String q, PieceType type, Instrument instrument, String artist, String composer,
                                 String genre, String tag, String key, Integer yearFrom, Integer yearTo,
-                                Boolean favourite, Boolean played, PieceSort sort, Integer page, Integer size) {
+                                Boolean favourite, Boolean played, Boolean shared, PieceSort sort, Integer page, Integer size) {
         return search.search(new PieceSearch.Criteria(q, type, instrument, artist, composer, genre, tag, key,
-                yearFrom, yearTo, favourite, played, sort, page == null ? 0 : page, size == null ? 50 : size));
+                yearFrom, yearTo, favourite, played, shared, sort, page == null ? 0 : page, size == null ? 50 : size));
     }
 
     @Override

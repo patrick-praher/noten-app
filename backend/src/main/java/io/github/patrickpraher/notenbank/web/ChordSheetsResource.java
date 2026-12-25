@@ -39,7 +39,7 @@ public class ChordSheetsResource implements ChordSheetsApi {
     @Override
     @Transactional
     public ChordSheet saveChordSheet(UUID pieceId, ChordSheetInput input) {
-        PieceEntity piece = pieces.get(pieceId);
+        PieceEntity piece = pieces.editable(pieceId);
         ChordSheetEntity sheet = piece.chordSheet;
         if (sheet == null) {
             sheet = new ChordSheetEntity();
@@ -57,7 +57,7 @@ public class ChordSheetsResource implements ChordSheetsApi {
     @Override
     @Transactional
     public ChordSheet setChordSheetTuning(UUID pieceId, SetChordSheetTuningRequest request) {
-        PieceEntity piece = pieces.get(pieceId);
+        PieceEntity piece = pieces.editable(pieceId);
         if (piece.chordSheet == null) {
             throw new NotFoundException("Piece " + pieceId + " has no chord sheet");
         }

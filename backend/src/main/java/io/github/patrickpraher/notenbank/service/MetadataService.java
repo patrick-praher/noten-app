@@ -267,7 +267,7 @@ public class MetadataService {
 
     @Transactional
     public Piece accept(UUID pieceId, UUID suggestionId) {
-        PieceEntity piece = pieces.get(pieceId);
+        PieceEntity piece = pieces.editable(pieceId);
         MetadataSuggestionEntity s = suggestion(pieceId, suggestionId);
         apply(piece, s.field, s.value);
         s.status = Status.ACCEPTED;
@@ -277,12 +277,12 @@ public class MetadataService {
         }
         piece.touch();
         PieceEntity.getEntityManager().flush(); // increments the version the client needs for its next save
-        return PieceMapper.toApi(piece);
+        return pieces.api(piece);
     }
 
     @Transactional
     public void reject(UUID pieceId, UUID suggestionId) {
-        pieces.get(pieceId);
+        pieces.editable(pieceId);
         suggestion(pieceId, suggestionId).status = Status.REJECTED;
     }
 

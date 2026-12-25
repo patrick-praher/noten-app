@@ -84,3 +84,7 @@
 .title .pinned { font-size: 16px; width: 16px; height: 16px; vertical-align: -3px; color: var(--mat-sys-primary); }
 .offline-note { display: flex; align-items: center; gap: 8px; margin: 8px 0; padding: 8px 12px; border-radius: 12px;
   background: var(--mat-sys-tertiary-container); color: var(--mat-sys-on-tertiary-container); }
+
+/* sharing (#34) */
+.sub.owner { color: var(--mat-sys-primary); }
+.row .title mat-icon.shared { font-size: 18px; width: 18px; height: 18px; vertical-align: -3px; margin-right: 4px; color: var(--mat-sys-primary); }

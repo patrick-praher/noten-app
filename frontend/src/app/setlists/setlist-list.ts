@@ -31,7 +31,7 @@ import { SetlistPlay } from './setlist-play';
             <a class="row" [routerLink]="['/setlists', s.id]">
               <mat-icon>queue_music</mat-icon>
               <span class="text">
-                <span class="name">{{ s.name }}</span>
+                <span class="name">{{ s.name }}@if (s.ownerName) { <mat-icon class="shared" [attr.aria-label]="sharedBy(s.ownerName)" [title]="sharedBy(s.ownerName)">group</mat-icon> } @else if (s.shared) { <mat-icon class="shared" i18n-aria-label aria-label="Geteilt" i18n-title title="Geteilt">share</mat-icon> }</span>
                 <small>{{ day(s.date) }}{{ s.date ? ' · ' : '' }}<ng-container i18n>{s.entryCount, plural, =1 {1 Stück} other {{{ s.entryCount }} Stücke}}</ng-container></small>
               </span>
             </a>
@@ -59,12 +59,14 @@ import { SetlistPlay } from './setlist-play';
            color: inherit; text-decoration: none; }
     .text { display: flex; flex-direction: column; min-width: 0; }
     .name { font: var(--mat-sys-title-medium); }
+    .name mat-icon.shared { font-size: 18px; width: 18px; height: 18px; vertical-align: -3px; margin-left: 6px; color: var(--mat-sys-primary); }
     small { color: var(--mat-sys-on-surface-variant); }
     .empty { padding: 24px 8px; color: var(--mat-sys-on-surface-variant); border: 0; }
   `,
 })
 export class SetlistList {
   readonly playLabel = (name: string) => $localize`${name}:name: spielen`;
+  readonly sharedBy = (name: string) => $localize`Geteilt von ${name}:name:`;
   private readonly api = inject(SetlistsService);
   private readonly dialog = inject(MatDialog);
   private readonly router = inject(Router);

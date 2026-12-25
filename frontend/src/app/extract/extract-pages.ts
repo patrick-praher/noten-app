@@ -2,7 +2,7 @@ import {
   Component, DestroyRef, ElementRef, computed, effect, inject, input, signal, untracked, viewChild, viewChildren,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { FormsModule } from '@angular/forms';
+import { FormsModule, NgForm } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -15,7 +15,7 @@ import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist';
 import { FilesService, Piece, PiecesService, Problem, SheetFile } from '../api';
 import { fileUrl } from '../shared/urls';
 import { openPdf, pageRange } from '../viewer/page-source';
-import { allPages, describePages, togglePage } from './selection';
+import { allPages, describePages, markUsed, togglePage } from './selection';
 import { loadTileWidth, neighbourPage, pinchStep, saveTileWidth, TILE_WIDTHS, zoomStep } from './zoom';
 
 /** Holding a page this long opens it large */
@@ -57,6 +57,10 @@ export class ExtractPages {
   readonly count = computed(() => this.selected().size);
   readonly summary = computed(() => describePages(this.selected()));
   readonly title = signal('');
+  /** page → titles of the pieces made from it on this visit, so the next selection is easy to see */
+  readonly used = signal<ReadonlyMap<number, string[]>>(new Map());
+  /** pieces made on this visit, newest first */
+  readonly created = signal<{ id: string; title: string; pages: string }[]>([]);
   readonly ready = computed(() => this.count() > 0 && this.title().trim().length > 0);
   readonly busy = signal(false);
 
@@ -69,6 +73,8 @@ export class ExtractPages {
 
   private readonly canvases = viewChildren<ElementRef<HTMLCanvasElement>>('thumb');
   private readonly largeCanvas = viewChild<ElementRef<HTMLCanvasElement>>('large');
+  private readonly titleInput = viewChild<ElementRef<HTMLInputElement>>('titleInput');
+  private readonly form = viewChild(NgForm);
   private task?: PDFDocumentLoadingTask;
   private doc?: PDFDocumentProxy;
   /** page → width in device pixels it is rendered at */
@@ -129,7 +135,9 @@ export class ExtractPages {
   }
 
   tileLabel(page: number): string {
-    return this.selected().has(page) ? $localize`Seite ${page}:page:, ausgewählt` : $localize`Seite ${page}:page:`;
+    const label = this.selected().has(page) ? $localize`Seite ${page}:page:, ausgewählt` : $localize`Seite ${page}:page:`;
+    const used = this.used().get(page);
+    return used ? `${label}, ${$localize`schon in ${used.join(', ')}:titles:`}` : label;
   }
 
   toggle(page: number): void {
@@ -269,8 +277,16 @@ export class ExtractPages {
       extractRequest: { title, pages: [...this.selected()].sort((a, b) => a - b) },
     }).subscribe({
       next: (created) => {
-        this.snack.open($localize`„${title}:title:“ erstellt`, undefined, { duration: 3000 });
-        this.router.navigate(['/pieces', created.id]);
+        // stay here for the next piece of the book
+        this.used.update((u) => markUsed(u, this.selected(), title));
+        this.created.update((c) => [{ id: created.id, title, pages: this.summary() }, ...c]);
+        this.selected.set(new Set());
+        this.form()?.resetForm(); // empty again, without showing the empty field as an error
+        this.title.set('');
+        this.busy.set(false);
+        this.snack.open($localize`„${title}:title:“ erstellt`, $localize`Öffnen`, { duration: 6000 })
+          .onAction().subscribe(() => this.router.navigate(['/pieces', created.id]));
+        this.titleInput()?.nativeElement.focus();
       },
       error: (e: HttpErrorResponse) => {
         this.busy.set(false);

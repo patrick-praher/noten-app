@@ -4,6 +4,7 @@
       <button mat-icon-button type="button" routerLink="/" i18n-aria-label aria-label="Zurück"><mat-icon>arrow_back</mat-icon></button>
       <h1>{{ p.title }}</h1>
       <span class="spacer"></span>
+      <span class="break"></span>
       <app-offline-toggle [piece]="p" />
       @if (isOwner()) {
         @if (canShare()) {
@@ -12,13 +13,13 @@
         <button mat-icon-button type="button" (click)="remove()" i18n-aria-label aria-label="Löschen"><mat-icon>delete</mat-icon></button>
       }
       @if (p.type === 'CHORD_SHEET') {
-        <a mat-stroked-button [routerLink]="['/pieces', p.id, 'chords', 'edit']"><mat-icon>edit_note</mat-icon> <ng-container i18n>Text</ng-container></a>
-        <a mat-stroked-button [routerLink]="['/pieces', p.id, 'chords']"><mat-icon>play_arrow</mat-icon> <ng-container i18n>Spielen</ng-container></a>
+        <a mat-stroked-button class="action" [routerLink]="['/pieces', p.id, 'chords', 'edit']" i18n-aria-label aria-label="Text bearbeiten"><mat-icon>edit_note</mat-icon> <span class="label" i18n>Text</span></a>
+        <a mat-stroked-button class="action" [routerLink]="['/pieces', p.id, 'chords']" i18n-aria-label aria-label="Spielen"><mat-icon>play_arrow</mat-icon> <span class="label" i18n>Spielen</span></a>
       } @else if (p.files.length) {
-        <a mat-stroked-button [routerLink]="['/pieces', p.id, 'play']"><mat-icon>play_arrow</mat-icon> <ng-container i18n>Spielen</ng-container></a>
+        <a mat-stroked-button class="action" [routerLink]="['/pieces', p.id, 'play']" i18n-aria-label aria-label="Spielen"><mat-icon>play_arrow</mat-icon> <span class="label" i18n>Spielen</span></a>
       }
       @if (!readOnly()) {
-        <button mat-flat-button type="submit" [disabled]="saving() || form.invalid || form.pristine">
+        <button mat-flat-button type="submit" class="save" [disabled]="saving() || form.invalid || form.pristine">
           <mat-icon>save</mat-icon> <ng-container i18n>Speichern</ng-container>
         </button>
       }

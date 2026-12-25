@@ -111,6 +111,11 @@ export class Library {
   private suppressClick = false;
 
   readonly activeFilterCount = computed(() => Object.values(this.filters()).filter((v) => v).length);
+  /** set fields behind the phone's filter button (sorting counts too) */
+  readonly fieldFilterCount = computed(() => {
+    const f = this.filters();
+    return [f.type, f.instrument, f.artist, f.composer, f.genre, this.sort()].filter((v) => v).length;
+  });
   readonly searching = computed(() => this.activeFilterCount() > 0 || !!this.query().trim());
 
   /** saved searches (#36) */
@@ -121,6 +126,8 @@ export class Library {
   /** the saved search that is shown now */
   readonly activeCollection = computed(() => this.collections().find((c) => sameFilter(c.filter, this.currentFilter())));
   readonly recent = signal<PieceSummary[]>([]);
+  /** phones: the filter fields are folded away behind a button */
+  readonly filtersOpen = signal(false);
   readonly showRecent = computed(() => !this.searching() && !this.sort() && !this.selecting() && !this.offlineOnly()
     && this.recent().length > 0);
 

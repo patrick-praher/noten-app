@@ -63,6 +63,7 @@ import { sortBookmarks } from './marks';
     :host { display: block; position: absolute; top: 72px; right: 12px; z-index: 2; width: min(440px, calc(100% - 24px));
       max-height: calc(100% - 96px); overflow: auto; padding: 8px 16px 16px; border-radius: 16px;
       background: var(--mat-sys-surface); color: var(--mat-sys-on-surface); box-shadow: var(--mat-sys-level3); user-select: none; }
+    @media (max-width: 600px) { :host { top: 112px; max-height: calc(100% - 136px); } } /* below the two-row bar */
     header { display: flex; align-items: center; justify-content: space-between; }
     h2 { margin: 0; font-size: 1.2rem; }
     h3 { margin: 16px 0 4px; font: var(--mat-sys-title-small); }

@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
 /**
- * Checks of the production build on tablet sizes: installable PWA, offline app shell,
+ * Checks of the production build on tablet and phone sizes: installable PWA, offline app shell,
  * languages, touch targets. The API answers come from a recording (quality/fixtures), so no
  * backend is needed. Build first: npm run build && npm run e2e
  */
@@ -19,8 +19,10 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'tablet landscape', use: { viewport: { width: 1280, height: 800 } } },
-    { name: 'tablet portrait', use: { viewport: { width: 800, height: 1280 } } },
+    { name: 'tablet landscape', testIgnore: /phone\.spec/, use: { viewport: { width: 1280, height: 800 } } },
+    { name: 'tablet portrait', testIgnore: /phone\.spec/, use: { viewport: { width: 800, height: 1280 } } },
+    // CSS viewport of a Fairphone 5 and similar phones
+    { name: 'phone', testMatch: /phone\.spec/, use: { viewport: { width: 412, height: 915 }, isMobile: true } },
   ],
   webServer: {
     command: 'node quality/serve.mjs --fixtures quality/fixtures/api.json',

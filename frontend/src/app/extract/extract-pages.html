@@ -17,7 +17,7 @@
       </div>
       <div class="grid" [style.--tile.px]="tileWidth()">
         @for (page of pages(); track page) {
-          <div class="tile" [class.selected]="selected().has(page)">
+          <div class="tile" [class.selected]="selected().has(page)" [class.used]="used().has(page)">
             <button type="button" class="hit" [id]="'page-' + page"
                     [attr.aria-pressed]="selected().has(page)" (click)="onTileClick(page)"
                     (pointerdown)="onTileDown($event, page)" (pointermove)="onTileMove($event)"
@@ -28,6 +28,7 @@
             </button>
             <span class="number">{{ page }}</span>
             @if (selected().has(page)) { <span class="check"><mat-icon>check</mat-icon></span> }
+            @else if (used().get(page); as titles) { <span class="used-label">{{ titles.join(', ') }}</span> }
             <button type="button" class="magnify" (click)="open(page)" [attr.aria-label]="magnifyLabel(page)">
               <mat-icon>zoom_in</mat-icon>
             </button>
@@ -39,7 +40,7 @@
     <form class="side" (ngSubmit)="create()" i18n-aria-label aria-label="Neues Stück">
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="title">
         <mat-label i18n>Titel des neuen Stücks</mat-label>
-        <input matInput name="title" [ngModel]="title()" (ngModelChange)="title.set($event)" maxlength="300" required />
+        <input matInput #titleInput name="title" [ngModel]="title()" (ngModelChange)="title.set($event)" maxlength="300" required />
       </mat-form-field>
       <p class="selection">
         @if (count()) {
@@ -55,6 +56,16 @@
       <button mat-flat-button type="submit" class="create" [disabled]="busy() || !ready()">
         <mat-icon>picture_as_pdf</mat-icon> <ng-container i18n>Neue PDF erstellen</ng-container>
       </button>
+      @if (created().length) {
+        <div class="created">
+          <h2 i18n>Erstellt</h2>
+          <ul>
+            @for (c of created(); track c.id) {
+              <li><a [routerLink]="['/pieces', c.id]">{{ c.title }}</a> <small><ng-container i18n>S. {{ c.pages }}</ng-container></small></li>
+            }
+          </ul>
+        </div>
+      }
       <p class="hint" i18n>Die Seiten werden in eine neue PDF kopiert. Das neue Stück übernimmt Art, Interpreten, Genres,
         Tags und Instrumente. Das Original bleibt unverändert.</p>
     </form>
@@ -65,7 +76,9 @@
   <div class="large" role="dialog" aria-modal="true" [attr.aria-label]="pageLabel(page)">
     <div class="large-bar">
       <button mat-icon-button type="button" (click)="close()" i18n-aria-label aria-label="Schließen"><mat-icon>close</mat-icon></button>
-      <span class="large-title"><ng-container i18n>Seite {{ page }} von {{ to() }}</ng-container></span>
+      <span class="large-title"><ng-container i18n>Seite {{ page }} von {{ to() }}</ng-container>
+        @if (used().get(page); as titles) { <small class="large-used"><ng-container i18n>schon in {{ titles.join(', ') }}</ng-container></small> }
+      </span>
       <span class="spacer"></span>
       <mat-checkbox [checked]="selected().has(page)" (change)="toggle(page)">
         <ng-container i18n>Seite übernehmen</ng-container>

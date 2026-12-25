@@ -40,9 +40,9 @@
             <span>{{ f.filename }}</span>
             <small>{{ pagesLabel(f) }} · {{ (f.size / 1024 / 1024).toFixed(1) }} MB</small>
           </a>
-          @if (canSplit(f) && isOwner()) {
-            <a mat-stroked-button class="split" [routerLink]="['/pieces', p.id, 'split', f.id]">
-              <mat-icon>call_split</mat-icon> <ng-container i18n>Aufteilen</ng-container>
+          @if (canExtract(f)) {
+            <a mat-stroked-button class="extract" [routerLink]="['/pieces', p.id, 'extract', f.id]">
+              <mat-icon>content_cut</mat-icon> <ng-container i18n>Seiten übernehmen</ng-container>
             </a>
           }
         } @empty {

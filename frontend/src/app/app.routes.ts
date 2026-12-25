@@ -7,7 +7,7 @@ export const routes: Routes = [
   { path: 'pieces/:id/chords/edit', loadComponent: () => import('./chords/chord-editor').then((m) => m.ChordEditor), title: $localize`Notenbank – Text bearbeiten` },
   { path: 'pieces/:id/score', loadComponent: () => import('./score/score-viewer').then((m) => m.ScoreViewer), title: $localize`Notenbank – Partitur` },
   { path: 'pieces/:id/chords', loadComponent: () => import('./chords/chord-viewer').then((m) => m.ChordViewer), title: $localize`Notenbank – Akkorde` },
-  { path: 'pieces/:id/split/:fileId', loadComponent: () => import('./split/split-file').then((m) => m.SplitFile), title: $localize`Notenbank – Aufteilen` },
+  { path: 'pieces/:id/extract/:fileId', loadComponent: () => import('./extract/extract-pages').then((m) => m.ExtractPages), title: $localize`Notenbank – Seiten übernehmen` },
   { path: 'pieces/:id', loadComponent: () => import('./piece/piece-edit').then((m) => m.PieceEdit), title: $localize`Notenbank – Stück` },
   { path: 'setlists', loadComponent: () => import('./setlists/setlist-list').then((m) => m.SetlistList), title: $localize`Notenbank – Setlists` },
   { path: 'setlists/:id', loadComponent: () => import('./setlists/setlist-edit').then((m) => m.SetlistEdit), title: $localize`Notenbank – Setlist` },

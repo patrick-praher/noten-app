@@ -18,7 +18,7 @@ const ready: Record<string, (page: Page) => Promise<void>> = {
   sheet: (p) => expect(p.locator('.page-badge')).toBeVisible(),
   chords: (p) => expect(p.getByText('Über die Wiesen')).toBeVisible(),
   editor: (p) => expect(p.getByLabel('Lied mit Akkorden')).toBeVisible(),
-  split: (p) => expect(p.getByRole('button', { name: 'Seite 3', exact: true })).toBeVisible(),
+  extract: (p) => expect(p.getByRole('button', { name: 'Seite 3', exact: true })).toBeVisible(),
 };
 
 test.describe('touch targets', () => {

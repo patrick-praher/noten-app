@@ -1,4 +1,4 @@
-/** Page tile sizes of the split screen (CSS pixels wide) */
+/** Page tile sizes of the page selection screen (CSS pixels wide) */
 export const TILE_WIDTHS = [96, 132, 180, 240, 320, 420];
 export const DEFAULT_TILE_WIDTH = 132;
 const STORAGE_KEY = 'notenbank.split.tileWidth';

@@ -1,12 +1,11 @@
 package io.github.patrickpraher.notenbank.web;
 
 import io.github.patrickpraher.notenbank.api.model.PieceSummary;
-import io.github.patrickpraher.notenbank.api.model.SplitPart;
-import io.github.patrickpraher.notenbank.api.model.SplitRequest;
+import io.github.patrickpraher.notenbank.api.model.ExtractRequest;
 import io.github.patrickpraher.notenbank.domain.PieceEntity;
 import io.github.patrickpraher.notenbank.domain.SheetFileEntity;
 import io.github.patrickpraher.notenbank.service.PieceService;
-import io.github.patrickpraher.notenbank.service.SplitService;
+import io.github.patrickpraher.notenbank.service.ExtractService;
 import io.github.patrickpraher.notenbank.service.ThumbnailService;
 import io.github.patrickpraher.notenbank.storage.FileStore;
 import jakarta.validation.Valid;
@@ -27,12 +26,11 @@ import org.jboss.resteasy.reactive.common.util.Encode;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.List;
 import java.util.UUID;
 
 /**
- * Per-file operations ({@code downloadFile}, {@code getThumbnail}, {@code getSplitSuggestions},
- * {@code splitFile} in the contract). Files are
+ * Per-file operations ({@code downloadFile}, {@code getThumbnail}, {@code extractPages} in the
+ * contract). Files are
  * content-addressed and therefore immutable, so the SHA-256 is a strong ETag.
  */
 @Path("/pieces/{pieceId}/files/{fileId}")
@@ -41,13 +39,13 @@ public class FilesResource {
     private final PieceService pieces;
     private final FileStore store;
     private final ThumbnailService thumbnails;
-    private final SplitService split;
+    private final ExtractService extract;
 
-    public FilesResource(PieceService pieces, FileStore store, ThumbnailService thumbnails, SplitService split) {
+    public FilesResource(PieceService pieces, FileStore store, ThumbnailService thumbnails, ExtractService extract) {
         this.pieces = pieces;
         this.store = store;
         this.thumbnails = thumbnails;
-        this.split = split;
+        this.extract = extract;
     }
 
     @GET
@@ -77,23 +75,14 @@ public class FilesResource {
         return send(request, headers, key, "thumb-" + f.sha256 + "-" + page, "image/png", null);
     }
 
-    /** {@code getSplitSuggestions}: parts suggested by the PDF's bookmarks. */
-    @GET
-    @Path("/outline")
-    @Produces(MediaType.APPLICATION_JSON)
-    public List<SplitPart> getSplitSuggestions(@PathParam("pieceId") UUID pieceId, @PathParam("fileId") UUID fileId)
-            throws IOException {
-        return split.suggestions(pieceId, fileId);
-    }
-
-    /** {@code splitFile}: one new piece per part, referencing page ranges of the same file. */
+    /** {@code extractPages}: a new piece with a new PDF made of the selected pages. */
     @POST
-    @Path("/split")
+    @Path("/extract")
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
-    public List<PieceSummary> splitFile(@PathParam("pieceId") UUID pieceId, @PathParam("fileId") UUID fileId,
-                                        @Valid @NotNull SplitRequest request) {
-        return split.split(pieceId, fileId, request);
+    public PieceSummary extractPages(@PathParam("pieceId") UUID pieceId, @PathParam("fileId") UUID fileId,
+                                     @Valid @NotNull ExtractRequest request) throws IOException {
+        return extract.extract(pieceId, fileId, request);
     }
 
     private SheetFileEntity find(UUID pieceId, UUID fileId) {

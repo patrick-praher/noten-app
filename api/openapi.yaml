@@ -1082,55 +1082,30 @@ paths:
         '304': { description: Not modified }
         '404': { $ref: '#/components/responses/NotFound' }
 
-  /pieces/{pieceId}/files/{fileId}/outline:
-    parameters:
-      - $ref: '#/components/parameters/PieceId'
-      - $ref: '#/components/parameters/FileId'
-    get:
-      tags: [Files]
-      operationId: getSplitSuggestions
-      summary: Suggested parts of a PDF from its bookmarks (outline)
-      description: |
-        Page ranges of the bookmarks of a songbook PDF, limited to the pages the file shows in this
-        piece. Empty when the PDF has no usable bookmarks.
-      responses:
-        '200':
-          description: Suggested parts in page order
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: '#/components/schemas/SplitPart' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '415': { $ref: '#/components/responses/BadRequest' }
-
-  /pieces/{pieceId}/files/{fileId}/split:
+  /pieces/{pieceId}/files/{fileId}/extract:
     parameters:
       - $ref: '#/components/parameters/PieceId'
       - $ref: '#/components/parameters/FileId'
     post:
       tags: [Files]
-      operationId: splitFile
-      summary: Split a PDF into several pieces
+      operationId: extractPages
+      summary: Make a new piece from selected pages of a PDF
       description: |
-        Creates one piece per part. The parts reference page ranges of the stored PDF – the file is
-        not copied. Each new piece gets the title of its part; type, artists, genres, tags,
-        instruments and language are taken over from the source piece, and the source's title
-        becomes the new pieces' source. Unless `keepOriginal` is set, the source piece is deleted
-        afterwards.
+        Writes a new PDF with the given pages, in page order, and creates a piece with it. Pages
+        are numbers in the stored document and must lie within the pages the file shows in this
+        piece. Type, artists, genres, tags, instruments and language are taken over from the source
+        piece, its title becomes the new piece's source. The source piece stays unchanged.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/SplitRequest' }
+            schema: { $ref: '#/components/schemas/ExtractRequest' }
       responses:
         '200':
-          description: The new pieces in page order
+          description: The new piece
           content:
             application/json:
-              schema:
-                type: array
-                items: { $ref: '#/components/schemas/PieceSummary' }
+              schema: { $ref: '#/components/schemas/PieceSummary' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
         '415': { $ref: '#/components/responses/BadRequest' }
@@ -1426,27 +1401,17 @@ components:
       type: string
       enum: [STANDARD, DROP_D, DADGAD, OPEN_G, HALF_STEP_DOWN, UKULELE]
 
-    SplitPart:
+    ExtractRequest:
       type: object
-      required: [title, firstPage, lastPage]
+      required: [title, pages]
       properties:
         title: { type: string, minLength: 1, maxLength: 300 }
-        firstPage: { type: integer, format: int32, minimum: 1 }
-        lastPage: { type: integer, format: int32, minimum: 1 }
-
-    SplitRequest:
-      type: object
-      required: [parts]
-      properties:
-        parts:
+        pages:
+          description: Page numbers in the stored document; order and duplicates do not matter
           type: array
           minItems: 1
-          maxItems: 500
-          items: { $ref: '#/components/schemas/SplitPart' }
-        keepOriginal:
-          description: Keep the source piece instead of deleting it
-          type: boolean
-          default: false
+          maxItems: 2000
+          items: { type: integer, format: int32, minimum: 1 }
 
     ImportResult:
       type: object

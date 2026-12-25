@@ -17,7 +17,7 @@ module.exports = {
         `${base}/pieces/${id(1)}/play`,
         `${base}/pieces/${id(2)}/chords`,
         `${base}/chords/new`,
-        `${base}/pieces/${id(1)}/split/${id(20)}`,
+        `${base}/pieces/${id(1)}/extract/${id(20)}`,
       ],
       numberOfRuns: 1,
       settings: {
